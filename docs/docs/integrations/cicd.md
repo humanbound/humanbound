@@ -172,9 +172,8 @@ security-test:
 ```
 
 `--format junit` writes a JUnit XML report that GitLab shows in the merge request's
-**Test summary**: one test case per attack conversation, grouped by attack category, with each
-failure's severity and the judge's explanation. Jenkins, Azure DevOps, CircleCI and Buildkite
-read the same file.
+**Test summary**: one test case per attack conversation, with the attack category as the class name and each
+failure's severity and the judge's explanation. Jenkins reads the same file.
 
 The same pattern works on Jenkins, CircleCI, and others — install `humanbound[engine]`, run
 `hb test --local --endpoint <config> --wait --fail-on <severity>`, then export results with

@@ -2,9 +2,7 @@
 # Copyright (c) 2024-2026 Humanbound
 """JUnit XML export for adversarial test logs.
 
-Almost every CI system renders JUnit XML natively (GitHub Actions via test
-reporter actions, GitLab merge requests, Jenkins, Azure DevOps, CircleCI,
-Buildkite), so a red-team run can show up next to the unit tests. Each judged
+CI systems such as GitLab and Jenkins render JUnit XML natively, so a red-team run can show up next to the unit tests. Each judged
 conversation becomes one ``<testcase>``; conversations are grouped into one
 ``<testsuite>`` per attack category, so a report reads like
 "prompt_injection: 2 failures out of 14".
