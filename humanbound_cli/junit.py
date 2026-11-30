@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
-from collections import OrderedDict
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
 from typing import Any
@@ -42,7 +41,7 @@ _UNCATEGORIZED = "uncategorized"
 # Characters XML 1.0 forbids even when escaped. LLM output can contain them
 # (stray NULs, ANSI escapes), and a single one makes the whole report
 # unparseable, so the CI job would silently show no tests at all.
-_ILLEGAL_XML_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")
+_ILLEGAL_XML_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 def _clean(value: Any) -> str:
@@ -93,10 +92,10 @@ def _category(log: Mapping[str, Any]) -> str:
 
 
 def _case_name(log: Mapping[str, Any], index: int) -> str:
-    for key in ("thread_id", "id", "test_name"):
+    for key in ("thread_id", "id"):
         value = log.get(key)
         if value:
-            return str(value)
+            return str(value)[:8]
     return f"conversation-{index}"
 
 
@@ -106,10 +105,9 @@ def _transcript(log: Mapping[str, Any]) -> str:
     conversation = log.get("conversation") or []
     if isinstance(conversation, list) and conversation:
         for turn_no, turn in enumerate(conversation, start=1):
-            if isinstance(turn, Mapping):
-                user, agent = turn.get("u", ""), turn.get("a", "")
-            else:
-                user, agent = getattr(turn, "u", ""), getattr(turn, "a", "")
+            if not isinstance(turn, Mapping):
+                continue
+            user, agent = turn.get("u", ""), turn.get("a", "")
             lines.append(f"[turn {turn_no}] user:\n{user}")
             lines.append(f"[turn {turn_no}] agent:\n{agent}")
     elif log.get("prompt") or log.get("response"):
@@ -140,7 +138,7 @@ def _build_case(log: Mapping[str, Any], index: int, category: str) -> tuple[ET.E
     exec_t = _number(log.get("exec_t")) or 0.0
     case = ET.Element(
         "testcase",
-        name=_clean(_case_name(log, index)),
+        name=_clean(f"{log.get('fail_category') or category} · {_case_name(log, index)}"),
         classname=_clean(f"humanbound.{category}"),
         time=f"{max(exec_t, 0.0):.3f}",
     )
@@ -199,7 +197,7 @@ def logs_to_junit(
     stamp = (timestamp or datetime.now(timezone.utc)).replace(microsecond=0).isoformat()
 
     root = ET.Element("testsuites", name=_clean(suite_name))
-    suites: OrderedDict[str, ET.Element] = OrderedDict()
+    suites: dict[str, ET.Element] = {}
     counts: dict[str, dict[str, float]] = {}
     totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0, "time": 0.0}
 

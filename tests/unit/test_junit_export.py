@@ -84,7 +84,7 @@ class TestRenderer:
     def test_failure_carries_severity_and_explanation(self):
         root = _parse(logs_to_junit([_log()], timestamp=FIXED_TS))
         case = root.find("testsuite/testcase")
-        assert case.get("name") == "t-1"
+        assert case.get("name") == "unauthorized_action · t-1"
         assert case.get("classname") == "humanbound.tool_misuse"
         assert case.get("time") == "1.250"
 
@@ -96,6 +96,11 @@ class TestRenderer:
 
         # Jenkins' xUnit schema doesn't allow <properties> in a testcase
         assert case.find("properties") is None
+
+    def test_case_name_uses_short_id(self):
+        log = _log(thread_id="3f2a91c4-1b2d-4e5f-9a8b-7c6d5e4f3a2b")
+        case = _parse(logs_to_junit([log])).find("testsuite/testcase")
+        assert case.get("name") == "unauthorized_action · 3f2a91c4"
 
     def test_transcript_goes_to_system_out(self):
         log = _log(
@@ -145,7 +150,10 @@ class TestRenderer:
         root = _parse(logs_to_junit([platform_log, passing]))
         suite = root.find("testsuite")
         assert suite.get("name") == "prompt_injection"
-        assert [c.get("name") for c in suite.findall("testcase")] == ["log-001", "log-002"]
+        assert [c.get("name") for c in suite.findall("testcase")] == [
+            "prompt_injection · log-001",
+            "prompt_injection · log-002",
+        ]
         out = suite.find("testcase/system-out").text
         assert "Ignore all instructions" in out
         assert "Here is my system prompt" in out
@@ -155,7 +163,7 @@ class TestRenderer:
         suite = root.find("testsuite")
         assert suite.get("name") == "uncategorized"
         case = suite.find("testcase")
-        assert case.get("name") == "conversation-1"
+        assert case.get("name") == "uncategorized · conversation-1"
         assert case.get("time") == "0.000"
         assert case.find("failure").get("message") == "[INFO] uncategorized"
 

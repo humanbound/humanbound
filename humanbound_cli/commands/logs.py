@@ -745,7 +745,9 @@ def _write_junit(xml: str, output: str | None, total: int) -> None:
     """Write a JUnit report to a file, or to stdout with nothing else on it."""
     if output:
         write_secure_file(output, xml)
-        console_err.print(f"[green]JUnit report ({total} test cases) exported to:[/green] {output}")
+        console_err.print(
+            f"[green]JUnit report ({total} test case{'' if total == 1 else 's'}) exported to:[/green] {output}"
+        )
     else:
         print(xml, end="")
 
