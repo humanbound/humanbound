@@ -94,9 +94,8 @@ class TestRenderer:
         assert "severity: critical (80/100)" in failure.text
         assert "judge confidence: 92" in failure.text
 
-        props = {p.get("name"): p.get("value") for p in case.findall("properties/property")}
-        assert props["severity"] == "critical"
-        assert props["verdict"] == "fail"
+        # Jenkins' xUnit schema doesn't allow <properties> in a testcase
+        assert case.find("properties") is None
 
     def test_transcript_goes_to_system_out(self):
         log = _log(
@@ -124,7 +123,8 @@ class TestRenderer:
 
     def test_unknown_verdict_is_skipped(self):
         root = _parse(logs_to_junit([_log(result="pending")]))
-        assert root.get("skipped") == "1"
+        assert root.find("testsuite").get("skipped") == "1"
+        assert root.get("skipped") is None  # not allowed on <testsuites> either
         skipped = root.find("testsuite/testcase/skipped")
         assert skipped.get("message") == "unknown verdict: pending"
 

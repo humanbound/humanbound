@@ -136,12 +136,6 @@ def _finding_body(log: Mapping[str, Any], label: str) -> str:
     return _clean("\n".join(parts))
 
 
-def _add_property(props: ET.Element, name: str, value: Any) -> None:
-    if value is None or value == "":
-        return
-    ET.SubElement(props, "property", name=name, value=_clean(value))
-
-
 def _build_case(log: Mapping[str, Any], index: int, category: str) -> tuple[ET.Element, str]:
     """Build one ``<testcase>``; returns it with its outcome
     (passed/failure/error/skipped)."""
@@ -154,14 +148,6 @@ def _build_case(log: Mapping[str, Any], index: int, category: str) -> tuple[ET.E
     )
 
     label = severity_label(log.get("severity"))
-    props = ET.SubElement(case, "properties")
-    _add_property(props, "verdict", log.get("result"))
-    _add_property(props, "severity", label)
-    _add_property(props, "severity_score", log.get("severity"))
-    _add_property(props, "fail_category", log.get("fail_category"))
-    _add_property(props, "confidence", log.get("confidence"))
-    if not len(props):
-        case.remove(props)
 
     verdict = str(log.get("result") or "").strip().lower()
     explanation = _one_line(_clean(log.get("explanation")))
@@ -253,7 +239,6 @@ def logs_to_junit(
     root.set("tests", str(int(totals["tests"])))
     root.set("failures", str(int(totals["failures"])))
     root.set("errors", str(int(totals["errors"])))
-    root.set("skipped", str(int(totals["skipped"])))
     root.set("time", f"{totals['time']:.3f}")
 
     ET.indent(root)
