@@ -649,24 +649,8 @@ def _export_json(
     """Export logs as JSON."""
     result_filter = None if verdict == "all" else verdict
 
-    all_logs = []
-
     if fetch_all:
-        # Fetch all pages
-        current_page = 1
-        while True:
-            response = client.get_experiment_logs(
-                experiment_id,
-                page=current_page,
-                size=100,
-                result=result_filter,
-            )
-            logs = response.get("data", [])
-            all_logs.extend(logs)
-
-            if not response.get("has_next_page"):
-                break
-            current_page += 1
+        all_logs = _fetch_all_experiment_logs(client, experiment_id, result_filter)
     else:
         response = client.get_experiment_logs(
             experiment_id,
