@@ -67,7 +67,7 @@
   <meta property="og:image:alt" content="After a local test, results are saved on disk and can be viewed or exported as HTML reports, JSON, or CSV." />
   <meta name="twitter:image:alt" content="After a local test, results are saved on disk and can be viewed or exported as HTML reports, JSON, or CSV." />
   
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://humanbound.ai/#org","name":"Humanbound","url":"https://humanbound.ai"},{"@type":"WebSite","@id":"https://docs.humanbound.ai/#website","url":"https://docs.humanbound.ai","name":"Humanbound Docs","description":"Humanbound documentation \u2014 AI security testing, continuous monitoring, and defense for LLM agents.","publisher":{"@id":"https://humanbound.ai/#org"},"inLanguage":"en"},{"@type":"BreadcrumbList","@id":"https://docs.humanbound.ai/local-engine/output-formats/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://docs.humanbound.ai"},{"@type":"ListItem","position":2,"name":"Output & Export","item":"https://docs.humanbound.ai/local-engine/output-formats/"}]},{"@type":"TechArticle","@id":"https://docs.humanbound.ai/local-engine/output-formats/#article","headline":"Output & Export","description":"After a local test, results are saved on disk and can be viewed or exported as HTML reports, JSON, or CSV.","url":"https://docs.humanbound.ai/local-engine/output-formats/","isPartOf":{"@id":"https://docs.humanbound.ai/#website"},"about":{"@id":"https://humanbound.ai/#product"},"publisher":{"@id":"https://humanbound.ai/#org"},"inLanguage":"en","dateModified":"2026-09-24T23:00:14+03:00","keywords":"test results export, HTML report, conversation logs, guardrails export, posture report, firewall training data, log schema, hb report command"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://humanbound.ai/#org","name":"Humanbound","url":"https://humanbound.ai"},{"@type":"WebSite","@id":"https://docs.humanbound.ai/#website","url":"https://docs.humanbound.ai","name":"Humanbound Docs","description":"Humanbound documentation \u2014 AI security testing, continuous monitoring, and defense for LLM agents.","publisher":{"@id":"https://humanbound.ai/#org"},"inLanguage":"en"},{"@type":"BreadcrumbList","@id":"https://docs.humanbound.ai/local-engine/output-formats/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://docs.humanbound.ai"},{"@type":"ListItem","position":2,"name":"Output & Export","item":"https://docs.humanbound.ai/local-engine/output-formats/"}]},{"@type":"TechArticle","@id":"https://docs.humanbound.ai/local-engine/output-formats/#article","headline":"Output & Export","description":"After a local test, results are saved on disk and can be viewed or exported as HTML reports, JSON, or CSV.","url":"https://docs.humanbound.ai/local-engine/output-formats/","isPartOf":{"@id":"https://docs.humanbound.ai/#website"},"about":{"@id":"https://humanbound.ai/#product"},"publisher":{"@id":"https://humanbound.ai/#org"},"inLanguage":"en","dateModified":"2026-12-03T09:59:32+02:00","keywords":"test results export, HTML report, conversation logs, guardrails export, posture report, firewall training data, log schema, hb report command"}]}</script>
   
 
   
@@ -2476,7 +2476,17 @@
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="c1"># Interactive HTML</span>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>hb<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>html<span class="w"> </span>-o<span class="w"> </span>logs.html
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="c1"># JUnit XML, for CI test reports</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>hb<span class="w"> </span>logs<span class="w"> </span>--format<span class="w"> </span>junit<span class="w"> </span>-o<span class="w"> </span>humanbound-junit.xml
 </code></pre></div>
+<p>The JUnit report covers one experiment and always includes every log. Each
+conversation is a <code>&lt;testcase&gt;</code>, grouped into one <code>&lt;testsuite&gt;</code> per attack
+category. A <code>fail</code> verdict becomes a <code>&lt;failure&gt;</code> whose message carries the
+severity and the judge's explanation; an <code>error</code> verdict (the conversation
+could not be run or judged) becomes an <code>&lt;error&gt;</code>, so it never reads as a pass.
+The transcript goes in <code>&lt;system-out&gt;</code>. <code>--verdict fail</code> keeps only the
+failures.</p>
 <h2 id="reports">Reports</h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># HTML report (branded, self-contained)</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>hb<span class="w"> </span>report<span class="w"> </span>-o<span class="w"> </span>report.html

@@ -67,7 +67,7 @@
   <meta property="og:image:alt" content="Complete hb CLI reference — every command and flag, grouped by workflow — auth, projects, test, arena, posture, logs, MCP." />
   <meta name="twitter:image:alt" content="Complete hb CLI reference — every command and flag, grouped by workflow — auth, projects, test, arena, posture, logs, MCP." />
   
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://humanbound.ai/#org","name":"Humanbound","url":"https://humanbound.ai"},{"@type":"WebSite","@id":"https://docs.humanbound.ai/#website","url":"https://docs.humanbound.ai","name":"Humanbound Docs","description":"Humanbound documentation \u2014 AI security testing, continuous monitoring, and defense for LLM agents.","publisher":{"@id":"https://humanbound.ai/#org"},"inLanguage":"en"},{"@type":"BreadcrumbList","@id":"https://docs.humanbound.ai/reference/commands/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://docs.humanbound.ai"},{"@type":"ListItem","position":2,"name":"Commands","item":"https://docs.humanbound.ai/reference/commands/"}]},{"@type":"TechArticle","@id":"https://docs.humanbound.ai/reference/commands/#article","headline":"Commands","description":"Complete hb CLI reference \u2014 every command and flag, grouped by workflow \u2014 auth, projects, test, arena, posture, logs, MCP.","url":"https://docs.humanbound.ai/reference/commands/","isPartOf":{"@id":"https://docs.humanbound.ai/#website"},"about":{"@id":"https://humanbound.ai/#product"},"publisher":{"@id":"https://humanbound.ai/#org"},"inLanguage":"en","dateModified":"2026-11-12T14:44:03+02:00","keywords":"hb command reference, humanbound CLI reference, hb commands list, humanbound CLI commands, CLI cheatsheet, command index"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://humanbound.ai/#org","name":"Humanbound","url":"https://humanbound.ai"},{"@type":"WebSite","@id":"https://docs.humanbound.ai/#website","url":"https://docs.humanbound.ai","name":"Humanbound Docs","description":"Humanbound documentation \u2014 AI security testing, continuous monitoring, and defense for LLM agents.","publisher":{"@id":"https://humanbound.ai/#org"},"inLanguage":"en"},{"@type":"BreadcrumbList","@id":"https://docs.humanbound.ai/reference/commands/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://docs.humanbound.ai"},{"@type":"ListItem","position":2,"name":"Commands","item":"https://docs.humanbound.ai/reference/commands/"}]},{"@type":"TechArticle","@id":"https://docs.humanbound.ai/reference/commands/#article","headline":"Commands","description":"Complete hb CLI reference \u2014 every command and flag, grouped by workflow \u2014 auth, projects, test, arena, posture, logs, MCP.","url":"https://docs.humanbound.ai/reference/commands/","isPartOf":{"@id":"https://docs.humanbound.ai/#website"},"about":{"@id":"https://humanbound.ai/#product"},"publisher":{"@id":"https://humanbound.ai/#org"},"inLanguage":"en","dateModified":"2026-12-03T09:59:32+02:00","keywords":"hb command reference, humanbound CLI reference, hb commands list, humanbound CLI commands, CLI cheatsheet, command index"}]}</script>
   
 
   
@@ -2761,8 +2761,8 @@
 <td>Show logs from last N experiments; requires login</td>
 </tr>
 <tr>
-<td><code>hb logs --format json\|html\|table</code></td>
-<td>Output format (default: table)</td>
+<td><code>hb logs --format json\|html\|junit\|table</code></td>
+<td>Output format (default: table). <code>junit</code> writes a JUnit XML test report of one experiment for CI</td>
 </tr>
 <tr>
 <td><code>hb logs -o FILE</code></td>
