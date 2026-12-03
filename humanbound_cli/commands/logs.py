@@ -691,15 +691,7 @@ def _export_html(client: HumanboundClient, experiment_id: str, output: str):
     with console.status("Generating HTML report...", spinner="dots"):
         experiment = client.get_experiment(experiment_id)
 
-        # Fetch all logs
-        all_logs = []
-        page = 1
-        while True:
-            resp = client.get_experiment_logs(experiment_id, page=page, size=100)
-            all_logs.extend(resp.get("data", []))
-            if not resp.get("has_next_page"):
-                break
-            page += 1
+        all_logs = _fetch_all_experiment_logs(client, experiment_id)
 
         from ..report import generate_html_report
 
