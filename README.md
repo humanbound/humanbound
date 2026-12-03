@@ -263,7 +263,10 @@ config = TestConfig(
     lang="english",
 )
 
-runner = LocalRunner()
+# Results go to .humanbound/results/<experiment-id>/ by default. Pass another folder,
+# or output_dir=None to keep them in memory only (get_result(), get_logs() and
+# get_posture() still work for runs this runner started).
+runner = LocalRunner(output_dir=".humanbound/results")
 experiment_id = runner.start(config)
 while runner.get_status(experiment_id).status not in ("Finished", "Failed", "Terminated"):
     time.sleep(5)
