@@ -42,49 +42,31 @@ Humanbound is an AI agent security testing platform. Point it at your agent's en
 
 <div class="grid cards" markdown>
 
-- :shield: **Adversarial Testing**
+- :shield: **[Testing](testing/test-command.md)**
 
     ---
 
-    OWASP-aligned attack scenarios: prompt injection, jailbreaks, tool abuse, data exfiltration. Single-turn, multi-turn, and agentic modes.
+    Adversarial and behavioral tests against your agent's scope. OWASP-aligned attacks (prompt injection, jailbreaks, tool abuse, data exfiltration) in single-turn, multi-turn, and agentic modes, with score-guided evolutionary red teaming.
 
-- :white_check_mark: **Behavioral Testing**
-
-    ---
-
-    Validate intent boundaries, response quality, and functional correctness against your agent's defined scope.
-
-- :dna: **Evolutionary Red Teaming**
+- :bar_chart: **[Posture and findings](concepts/security-posture.md)**
 
     ---
 
-    Score-guided attack refinement during ASCAM red-teaming campaigns. Strategies adapt automatically with backtracking, encoding, and cross-conversation learning.
+    A 0--100 score with grade (A--F), plus persistent, deduplicated vulnerability records that track findings, coverage, and resilience over time.
 
-- :bar_chart: **Security Posture**
-
-    ---
-
-    Quantified 0--100 score with grade (A--F). Tracks findings, coverage, and resilience over time.
-
-- :mag: **Findings & Tracking**
+- :lock: **[Guardrails and firewall](defense/firewall.md)**
 
     ---
 
-    Persistent vulnerability records with a [lifecycle](concepts/finding-lifecycle.md): open, fixed, regressed or stale. Deduplicated across experiments.
+    Generate protection rules from test findings, export them to OpenAI or Humanbound Firewall format, and filter requests at runtime.
 
-- :lock: **Guardrails Export**
-
-    ---
-
-    Generate protection rules from test findings. Export to OpenAI or Humanbound Firewall format.
-
-- :arrows_counterclockwise: **Continuous Assurance**
+- :arrows_counterclockwise: **[Continuous monitoring](aisecops/continuous-monitoring.md)**
 
     ---
 
-    ASCAM 4-activity lifecycle: Scan -> Assess -> Investigate -> Monitor. Runs automatically.
+    Scheduled retests (scan, assess, investigate, monitor) that catch regressions and drift automatically.
 
-- :gear: **CI/CD & pytest**
+- :gear: **[CI/CD and pytest](integrations/cicd.md)**
 
     ---
 
