@@ -40,20 +40,7 @@ Two consequences of this design are worth calling out:
 
 ## Finding Lifecycle
 
-Every finding moves through a lifecycle that reflects its real-world status:
-
-| State | Description | Posture impact |
-|---|---|---|
-| **Open** | Vulnerability detected and not yet resolved | Full penalty (1.0x) |
-| **Fixed** | Not reproduced in recent test cycles | No penalty (0x) |
-| **Regressed** | Was fixed, but reappeared — worse than a new finding because it means a previous fix was lost | Elevated penalty (1.2x) |
-| **Stale** | Not triggered in 14+ consecutive days of testing — may still exist but current test strategies haven't reached it | Reduced penalty (0.5x) |
-
-The lifecycle is automatic. When monitoring runs a new test cycle:
-- Findings seen again remain **open**
-- Findings not seen transition to **stale** after 14 days
-- Stale findings that reappear transition to **regressed**
-- Users can manually mark findings as **fixed** — and confirm that claim with a [regression retest](#verifying-a-fix)
+Every finding is **open**, **fixed**, **regressed** or **stale**, and the state changes automatically as monitoring runs new test cycles. See [Finding Lifecycle](../concepts/finding-lifecycle.md) for what each state means and its posture penalty.
 
 ## Verifying a Fix
 

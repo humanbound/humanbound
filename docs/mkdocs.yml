@@ -62,6 +62,8 @@ nav:
     - LLM-as-a-Judge: concepts/llm-as-judge.md
     - Red Coworker: concepts/red-coworker.md
     - Security Posture: concepts/security-posture.md
+    - Finding Lifecycle: concepts/finding-lifecycle.md
+    - Roles and Permissions: concepts/roles.md
   - 🔬 Methodology:
     - Adversarial Engine: methodology/adversarial-engine.md
   - 🧪 Testing:
