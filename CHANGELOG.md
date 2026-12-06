@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Document delivery through the arena gateway** lets
+  `hb test --target arena://<agent>` deliver an uploaded document to an
+  agent's native document contract, for both the inline-base64 and
+  upload→file-id transports, so file-channel indirect-injection agents can be
+  tested arena-natively (not only through a direct connector). Opt-in via a
+  new optional `integration.documents` block in the agent's `arena.yaml`;
+  agents that don't declare it are unaffected. Document bytes are size-capped
+  and never logged, and the gateway adds no new routes.
 - **`hb logs --format junit`** (#231) writes a JUnit XML test report of an
   experiment, so CI systems show a red-team run next to the unit tests
   (GitLab merge requests, Jenkins). Each

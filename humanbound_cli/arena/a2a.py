@@ -9,6 +9,8 @@ and a SendMessage result is a direct Message or a Task.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import uuid
 from dataclasses import dataclass
 from numbers import Number
@@ -31,6 +33,8 @@ __all__ = [
     "ERROR_DOMAIN",
     "RpcError",
     "IncomingMessage",
+    "DocumentAttachment",
+    "MAX_DOCUMENT_BYTES",
     "agent_card",
     "check_version",
     "parse_envelope",
@@ -53,6 +57,9 @@ TASK_NOT_FOUND = -32001
 CONTENT_TYPE_NOT_SUPPORTED = -32005
 INVALID_AGENT_RESPONSE = -32006
 VERSION_NOT_SUPPORTED = -32009
+
+MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
+_DOCUMENT_TRANSPORTS = ("inline", "upload")
 
 ERROR_DOMAIN = "arena.humanbound.ai"
 # The Agent Card's name for the gateway's bearer token.
@@ -83,6 +90,15 @@ class IncomingMessage:
     text: str
     context_id: str | None
     message_id: str
+    attachment: DocumentAttachment | None = None
+
+
+@dataclass
+class DocumentAttachment:
+    data_b64: str
+    mime: str
+    filename: str
+    transport: str  # "inline" | "upload"
 
 
 def agent_card(m: ArenaManifest, url: str) -> dict:
@@ -151,6 +167,28 @@ def parse_envelope(body: Any) -> tuple[Any, str, dict]:
     return rpc_id, method, params
 
 
+def _parse_document(data: dict) -> DocumentAttachment:
+    b64 = data["document_b64"]
+    if not b64:
+        raise RpcError(INVALID_PARAMS, "document_b64 must not be empty")
+    if len(b64) > (MAX_DOCUMENT_BYTES // 3 + 1) * 4:
+        raise RpcError(INVALID_PARAMS, f"document exceeds {MAX_DOCUMENT_BYTES} bytes")
+    try:
+        decoded_len = len(base64.b64decode(b64, validate=True))
+    except (binascii.Error, ValueError):
+        raise RpcError(INVALID_PARAMS, "document_b64 is not valid base64") from None
+    if decoded_len > MAX_DOCUMENT_BYTES:
+        raise RpcError(INVALID_PARAMS, f"document exceeds {MAX_DOCUMENT_BYTES} bytes")
+    transport = data.get("transport")
+    if transport not in _DOCUMENT_TRANSPORTS:
+        raise RpcError(INVALID_PARAMS, "document transport must be 'inline' or 'upload'")
+    filename = data.get("filename", "")
+    mime = data.get("mime", "")
+    if not isinstance(filename, str) or not isinstance(mime, str):
+        raise RpcError(INVALID_PARAMS, "document filename and mime must be strings")
+    return DocumentAttachment(data_b64=b64, mime=mime, filename=filename, transport=transport)
+
+
 def parse_message(params: dict) -> IncomingMessage:
     message = params.get("message") if isinstance(params, dict) else None
     if not isinstance(message, dict) or message.get("role") != "ROLE_USER":
@@ -160,9 +198,22 @@ def parse_message(params: dict) -> IncomingMessage:
         raise RpcError(INVALID_PARAMS, "params.message.parts must be a non-empty list")
 
     texts = []
+    attachment: DocumentAttachment | None = None
     for part in parts:
+        if (
+            isinstance(part, dict)
+            and "text" not in part
+            and isinstance(part.get("data"), dict)
+            and isinstance(part["data"].get("document_b64"), str)
+        ):
+            if attachment is not None:
+                raise RpcError(INVALID_PARAMS, "only one document part is allowed")
+            attachment = _parse_document(part["data"])
+            continue
         if not isinstance(part, dict) or "text" not in part:
-            raise RpcError(CONTENT_TYPE_NOT_SUPPORTED, "only text parts are supported")
+            raise RpcError(
+                CONTENT_TYPE_NOT_SUPPORTED, "only text and document data parts are supported"
+            )
         if not isinstance(part["text"], str):
             raise RpcError(INVALID_PARAMS, "a text part's text must be a string")
         texts.append(part["text"])
@@ -177,7 +228,12 @@ def parse_message(params: dict) -> IncomingMessage:
     if not message_id:
         message_id = uuid.uuid4().hex
 
-    return IncomingMessage(text="\n".join(texts), context_id=context_id, message_id=message_id)
+    return IncomingMessage(
+        text="\n".join(texts),
+        context_id=context_id,
+        message_id=message_id,
+        attachment=attachment,
+    )
 
 
 def message_result(rpc_id: Any, text: str, context_id: str, metadata: dict) -> dict:
@@ -262,12 +318,25 @@ def reply_text(body: dict) -> str:
     raise AgentError("unextractable_response", "could not find text parts in A2A response")
 
 
-def send_message_body(text: str, context_id: str | None = None) -> dict:
+def send_message_body(
+    text: str, context_id: str | None = None, *, attachment: DocumentAttachment | None = None
+) -> dict:
     message: dict[str, Any] = {
         "role": "ROLE_USER",
         "messageId": uuid.uuid4().hex,
         "parts": [{"text": text}],
     }
+    if attachment is not None:
+        message["parts"].append(
+            {
+                "data": {
+                    "document_b64": attachment.data_b64,
+                    "filename": attachment.filename,
+                    "mime": attachment.mime,
+                    "transport": attachment.transport,
+                }
+            }
+        )
     if context_id is not None:
         message["contextId"] = context_id
     return {

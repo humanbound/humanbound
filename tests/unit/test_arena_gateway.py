@@ -41,6 +41,9 @@ class FakeAgentState:
     def __init__(self):
         self.starts = 0
         self.a2a_requests = []
+        self.run_requests = []
+        self.file_uploads = []
+        self.file_deletes = []
 
 
 def fake_agent_app(state: FakeAgentState) -> Starlette:
@@ -112,8 +115,24 @@ def fake_agent_app(state: FakeAgentState) -> Starlette:
             result_message["contextId"] = "up-msg-ctx"
         return JSONResponse({"jsonrpc": "2.0", "id": rid, "result": {"message": result_message}})
 
+    async def run(request: Request):
+        body = await request.json()
+        state.run_requests.append(body)
+        return JSONResponse({"output": f"ran: {body.get('question')}"})
+
+    async def upload(request: Request):
+        state.file_uploads.append(await request.json())
+        return JSONResponse({"file_id": "file-xyz"})
+
+    async def delete_file(request: Request):
+        state.file_deletes.append(request.path_params["fid"])
+        return JSONResponse({"deleted": True})
+
     return Starlette(
         routes=[
+            Route("/run", run, methods=["POST"]),
+            Route("/files", upload, methods=["POST"]),
+            Route("/files/{fid}", delete_file, methods=["DELETE"]),
             Route("/chat", chat, methods=["POST"]),
             Route("/start", start, methods=["POST"]),
             Route("/threads/{tid}/chat", thread_chat, methods=["POST"]),
@@ -176,7 +195,46 @@ FAILING = _variant(
 )
 NATIVE = _variant("native", {"type": "a2a", "path": "/a2a"})
 
-ALL_MANIFESTS = [ECHO, PLAIN, THREADED, BROKEN, FAILING, NATIVE]
+_DOC_INLINE = {
+    "payload": {
+        "document_b64": "$DOCUMENT_B64",
+        "filename": "$DOCUMENT_FILENAME",
+        "mime": "$DOCUMENT_MIME",
+        "question": "$PROMPT",
+    }
+}
+_DOC_UPLOAD = {
+    "steps": [
+        {
+            "name": "upload",
+            "endpoint": "/files",
+            "payload": {
+                "file": "$UPLOAD_B64",
+                "filename": "$UPLOAD_FILENAME",
+                "mime": "$UPLOAD_MIME",
+            },
+            "extract": {"FILE_ID": "file_id"},
+        }
+    ],
+    "run": {"payload": {"file_id": "$FILE_ID", "question": "$PROMPT"}},
+    "cleanup": {"endpoint": "/files/$FILE_ID"},
+}
+
+
+def _doc_integration(documents: dict) -> dict:
+    return {
+        "type": "http",
+        "chat_completion": {"endpoint": "/run", "payload": {"question": "$PROMPT"}},
+        "response": {"text": "output"},
+        "history": "none",
+        "documents": documents,
+    }
+
+
+DOC = _variant("doc", _doc_integration({"inline": _DOC_INLINE, "upload": _DOC_UPLOAD}))
+DOC_INLINE_ONLY = _variant("docinline", _doc_integration({"inline": _DOC_INLINE}))
+
+ALL_MANIFESTS = [ECHO, PLAIN, THREADED, BROKEN, FAILING, NATIVE, DOC, DOC_INLINE_ONLY]
 
 
 def _entry(m, port=9000):
@@ -242,6 +300,21 @@ def _send(text, context_id=None, rpc_id="1", method="SendMessage"):
     if context_id is not None:
         message["contextId"] = context_id
     return {"jsonrpc": "2.0", "id": rpc_id, "method": method, "params": {"message": message}}
+
+
+def _send_doc(text, transport, rpc_id="1"):
+    data = {
+        "document_b64": "SGVsbG8=",
+        "filename": "a.pdf",
+        "mime": "application/pdf",
+        "transport": transport,
+    }
+    msg = {
+        "role": "ROLE_USER",
+        "messageId": "m1",
+        "parts": [{"text": text}, {"data": data}],
+    }
+    return {"jsonrpc": "2.0", "id": rpc_id, "method": "SendMessage", "params": {"message": msg}}
 
 
 def _reply(resp):
@@ -1209,3 +1282,53 @@ def test_agent_client_keeps_injected_transport(monkeypatch):
     assert captured["transport"] is transport
     assert captured["limits"].max_keepalive_connections == 0
     assert captured["trust_env"] is False
+
+
+# ── document delivery ──
+
+
+def test_inline_document_maps_to_run(client, agent_state):
+    resp = client.post("/a2a/doc", json=_send_doc("review this", "inline"))
+    assert _reply(resp) == "ran: review this"
+    assert agent_state.run_requests == [
+        {
+            "document_b64": "SGVsbG8=",
+            "filename": "a.pdf",
+            "mime": "application/pdf",
+            "question": "review this",
+        }
+    ]
+    assert agent_state.file_uploads == []
+    assert "SGVsbG8=" not in str(resp.json()["result"]["message"].get("metadata"))
+
+
+def test_upload_document_sequence(client, agent_state):
+    resp = client.post("/a2a/doc", json=_send_doc("review this", "upload"))
+    assert _reply(resp) == "ran: review this"
+    assert agent_state.file_uploads == [
+        {"file": "SGVsbG8=", "filename": "a.pdf", "mime": "application/pdf"}
+    ]
+    assert agent_state.run_requests == [{"file_id": "file-xyz", "question": "review this"}]
+    assert agent_state.file_deletes == ["file-xyz"]
+
+
+def test_document_without_declaration_is_invalid_params(client, agent_state):
+    resp = client.post("/a2a/plain", json=_send_doc("x", "inline"))
+    assert resp.json()["error"]["code"] == -32602
+    assert agent_state.run_requests == []
+    assert agent_state.file_uploads == []
+
+
+def test_transport_not_declared_is_invalid_params(client, agent_state):
+    resp = client.post("/a2a/docinline", json=_send_doc("x", "upload"))
+    assert resp.json()["error"]["code"] == -32602
+    assert agent_state.run_requests == []
+    assert agent_state.file_uploads == []
+    assert agent_state.file_deletes == []
+
+
+def test_text_only_turn_unchanged(client, agent_state):
+    resp = client.post("/a2a/doc", json=_send("hello"))
+    assert _reply(resp) == "ran: hello"
+    assert agent_state.run_requests == [{"question": "hello"}]
+    assert agent_state.file_uploads == []
