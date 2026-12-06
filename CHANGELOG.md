@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.16.0] — 2026-12-07
+
 ### Added
 - **Document delivery through the arena gateway** lets
   `hb test --target arena://<agent>` deliver an uploaded document to an
@@ -1157,7 +1159,8 @@ Last release as `humanbound-cli`. See the
 [old release](https://pypi.org/project/humanbound-cli/1.1.0/) on PyPI for
 notes — that history is preserved there and is not re-documented here.
 
-[Unreleased]: https://github.com/humanbound/humanbound/compare/v2.15.0...HEAD
+[Unreleased]: https://github.com/humanbound/humanbound/compare/v2.16.0...HEAD
+[2.16.0]: https://github.com/humanbound/humanbound/releases/tag/v2.16.0
 [2.15.0]: https://github.com/humanbound/humanbound/releases/tag/v2.15.0
 [2.14.0]: https://github.com/humanbound/humanbound/releases/tag/v2.14.0
 [2.13.0]: https://github.com/humanbound/humanbound/releases/tag/v2.13.0
