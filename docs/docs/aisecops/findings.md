@@ -28,7 +28,7 @@ Findings are derived from experiment insights in three steps:
 Two consequences of this design are worth calling out:
 
 - **Many insights, few findings.** An experiment can produce dozens of insights, but they deduplicate by threat class — ten failed conversations that all demonstrate the same scope violation become one finding with stronger evidence, not ten findings.
-- **Occurrence count counts test runs, not conversations.** A finding's occurrence count increases once per experiment in which its threat class reappears — it answers "how many test cycles has this survived?", not "how many conversations failed?".
+- **Occurrence count counts test runs, not conversations.** See [Finding Lifecycle](../concepts/finding-lifecycle.md#occurrence-count).
 
 | | Insights | Findings |
 |---|---|---|

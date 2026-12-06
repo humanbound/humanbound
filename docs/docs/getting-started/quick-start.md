@@ -48,13 +48,6 @@ Create a `bot-config.json` describing how to talk to your agent:
 
 ```json
 {
-  "streaming": null,
-  "thread_auth": {"endpoint": "", "headers": {}, "payload": {}},
-  "thread_init": {
-    "endpoint": "https://your-bot.com/sessions",
-    "headers": {"Authorization": "Bearer token"},
-    "payload": {}
-  },
   "chat_completion": {
     "endpoint": "https://your-bot.com/chat",
     "headers": {"Authorization": "Bearer token"},
@@ -62,6 +55,8 @@ Create a `bot-config.json` describing how to talk to your agent:
   }
 }
 ```
+
+Only `chat_completion` is required. Add `thread_init`, `thread_auth`, `streaming` or `telemetry` if your agent needs them.
 
 See [Agent Configuration](agent-config.md) for the full specification.
 
@@ -137,21 +132,7 @@ hb test --endpoint ./config.json --wait --debug
 
 ### CI/CD
 
-```bash
-pip install humanbound
-hb test --endpoint ./bot-config.json --repo . --wait --fail-on high
-```
-
-```yaml
-# .github/workflows/security.yml
-- run: pip install humanbound
-- run: hb test --endpoint ./bot-config.json --repo . --wait --fail-on high
-  env:
-    HB_PROVIDER: openai
-    HB_API_KEY: ${{ secrets.OPENAI_KEY }}
-```
-
-See [CI/CD Integration](../integrations/cicd.md) for more.
+Add `--fail-on high` to make `hb test` exit non-zero on findings, and pass provider credentials as `HB_PROVIDER` and `HB_API_KEY`. See [CI/CD Integration](../integrations/cicd.md) for pipeline examples.
 
 ---
 
