@@ -70,7 +70,7 @@ Humanbound is an AI agent security testing platform. Point it at your agent's en
 
     ---
 
-    Persistent vulnerability records with lifecycle (open -> stale -> fixed -> regressed). Deduplicated across experiments.
+    Persistent vulnerability records with a [lifecycle](concepts/finding-lifecycle.md): open, fixed, regressed or stale. Deduplicated across experiments.
 
 - :lock: **Guardrails Export**
 
