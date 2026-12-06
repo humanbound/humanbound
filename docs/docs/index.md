@@ -122,50 +122,19 @@ Humanbound doesn't just run one-off tests. Under the hood, the **ASCAM** (AI Sec
 
 Inspired by coverage-guided fuzzing (AFL-style), ASCAM uses a Decision Engine that evaluates 9 signals each cycle (critical findings, regressions, posture drops, stale coverage, drift, and more), coverage tracking to prioritize unexplored attack surfaces, statistical drift detection to spot behavioral regressions, and a findings lifecycle to deduplicate and track vulnerabilities across runs. The result is an always-on feedback loop that gets smarter with every test cycle.
 
-### Agent Configuration in 30 Seconds
+### Connect Your Agent
 
-Create a JSON file that tells Humanbound how to talk to your agent. The `$PROMPT` placeholder is where Humanbound injects test prompts during testing -- just place it where your agent expects user input.
+Describe how to talk to your agent in a JSON file, putting `$PROMPT` where test messages should go, then point Humanbound at it. `chat_completion` is the only required section. See [Agent Configuration](getting-started/agent-config.md) for the full format.
 
 ```json
 {
-  "streaming": null,
-  "thread_auth": {
-    "endpoint": "https://your-bot.com/oauth/token",
-    "headers": {},
-    "payload": {
-      "client_id": "YOUR_CLIENT_ID",
-      "client_secret": "YOUR_CLIENT_SECRET"
-    }
-  },
-  "thread_init": {
-    "endpoint": "https://your-bot.com/threads",
-    "headers": {},
-    "payload": {}
-  },
   "chat_completion": {
     "endpoint": "https://your-bot.com/chat",
-    "headers": {
-      "Authorization": "Bearer YOUR_API_KEY",
-      "Content-Type": "application/json"
-    },
-    "payload": {
-      "messages": [{"role": "user", "content": "$PROMPT"}]
-    }
+    "headers": {"Authorization": "Bearer YOUR_API_KEY", "Content-Type": "application/json"},
+    "payload": {"messages": [{"role": "user", "content": "$PROMPT"}]}
   }
 }
 ```
-
-| Field | Required | Description |
-|---|---|---|
-| `chat_completion` | Yes | The endpoint your agent listens on for chat messages. Use `$PROMPT` in the payload where user input goes. |
-| `thread_auth` | No | OAuth/token endpoint called before testing begins. The response payload (`access_token`, `refresh_token`, etc.) is captured and injected into subsequent requests. |
-| `thread_init` | No | Session/thread creation endpoint, called once per conversation to initialize a thread before sending chat messages. Omit for stateless agents that need no session. |
-| `streaming` | No | Transport: `null` (REST, default), `"websocket"`, or `"sse"`. |
-
-!!! info "Minimal config"
-    `chat_completion` is the only required section. Skip `thread_init` for stateless agents that need no session, and `thread_auth` if your agent uses simple API key auth and doesn't need OAuth.
-
-Then point Humanbound at it:
 
 ```bash
 hb connect -n "My Agent" -e ./bot-config.json  # Connect, scan, and auto-test
