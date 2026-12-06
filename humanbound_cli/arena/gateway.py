@@ -290,6 +290,17 @@ async def converse(
     return cid, reply
 
 
+async def converse_document(
+    request: Request, entry: RegistryEntry, incoming: a2a.IncomingMessage
+) -> tuple[str, AgentReply]:
+    """One single-shot document turn: no gateway history, no thread_init."""
+    adapter = _http_adapter(request, entry)
+    reply = await adapter.send_document(
+        entry.manifest.integration.documents, incoming.attachment, incoming.text
+    )
+    return incoming.context_id or uuid.uuid4().hex, reply
+
+
 def _metadata(entry: RegistryEntry, latency_ms: int, tool_calls: Any = None) -> dict:
     meta: dict[str, Any] = {
         "latency_ms": latency_ms,
@@ -429,7 +440,17 @@ async def a2a_rpc(request: Request) -> JSONResponse:
         if method != "SendMessage":
             raise a2a.RpcError(a2a.METHOD_NOT_FOUND, f"method '{method}' not found")
         incoming = a2a.parse_message(params)
-        cid, reply = await converse(request, entry, incoming.context_id, incoming.text)
+        attachment = incoming.attachment
+        if attachment is None:
+            cid, reply = await converse(request, entry, incoming.context_id, incoming.text)
+        else:
+            documents = entry.manifest.integration.documents
+            if documents is None or getattr(documents, attachment.transport) is None:
+                raise a2a.RpcError(
+                    a2a.INVALID_PARAMS,
+                    f"{agent_id} does not accept a '{attachment.transport}' document",
+                )
+            cid, reply = await converse_document(request, entry, incoming)
         metadata = _metadata(entry, reply.latency_ms, reply.tool_calls)
         return JSONResponse(a2a.message_result(rpc_id, reply.text, cid, metadata))
     except a2a.RpcError as e:

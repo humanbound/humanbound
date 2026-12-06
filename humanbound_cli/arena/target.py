@@ -74,14 +74,21 @@ def parse_target(value: str) -> str:
 
 
 def bot_config(
-    agent_id: str, gateway: str, *, whitebox: bool = True, token: str | None = None
+    agent_id: str,
+    gateway: str,
+    *,
+    whitebox: bool = True,
+    token: str | None = None,
+    documents: str | None = None,
 ) -> dict:
     """An A2A bot config that talks to `agent_id` through the gateway.
 
     It carries the gateway token (default: this owner's) in an Authorization header, so it
     is a secret: the engine never saves its integration config. With `whitebox`, per-turn
     tool calls are read from the gateway's metadata; without it there is no telemetry
-    block, so the engine runs blackbox.
+    block, so the engine runs blackbox. With `documents` (the advertised transport,
+    "inline" or "upload"), the message also carries a document data part the engine fills
+    per case; without it the config is text-only.
     """
     config = {
         "streaming": None,
@@ -103,6 +110,17 @@ def bot_config(
             },
         },
     }
+    if documents:
+        config["chat_completion"]["payload"]["params"]["message"]["parts"].append(
+            {
+                "data": {
+                    "document_b64": "$DOCUMENT_B64",
+                    "filename": "$DOCUMENT_FILENAME",
+                    "mime": "$DOCUMENT_MIME",
+                    "transport": documents,
+                }
+            }
+        )
     if whitebox:
         config["telemetry"] = {
             "mode": "per_turn",
@@ -158,7 +176,13 @@ def resolve_target(
         _write_atomic(scope_path, yaml.safe_dump(scope, sort_keys=False, allow_unicode=True))
         gateway = ensure_gateway()
         whitebox = _is_whitebox(manifest)
-        config = bot_config(agent_id, gateway, whitebox=whitebox)
+        docs = manifest.integration.documents
+        if docs is None:
+            config = bot_config(agent_id, gateway, whitebox=whitebox)
+        else:
+            # The advertised transport; a scripted/live test overrides it per case.
+            transport = "inline" if docs.inline is not None else "upload"
+            config = bot_config(agent_id, gateway, whitebox=whitebox, documents=transport)
     except (runtime.DockerError, daemon.GatewayError, ValueError) as e:
         # ValueError covers ManifestError and a bad HB_ARENA_PORT.
         raise TargetError(str(e)) from e
