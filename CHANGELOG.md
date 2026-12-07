@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.16.0] — 2026-12-07
+
 ### Added
+- **Document delivery through the arena gateway** lets
+  `hb test --target arena://<agent>` deliver an uploaded document to an
+  agent's native document contract, for both the inline-base64 and
+  upload→file-id transports, so file-channel indirect-injection agents can be
+  tested arena-natively (not only through a direct connector). Opt-in via a
+  new optional `integration.documents` block in the agent's `arena.yaml`;
+  agents that don't declare it are unaffected. Document bytes are size-capped
+  and never logged, and the gateway adds no new routes.
 - **`hb logs --format junit`** (#231) writes a JUnit XML test report of an
   experiment, so CI systems show a red-team run next to the unit tests
   (GitLab merge requests, Jenkins). Each
@@ -1157,7 +1167,8 @@ Last release as `humanbound-cli`. See the
 [old release](https://pypi.org/project/humanbound-cli/1.1.0/) on PyPI for
 notes — that history is preserved there and is not re-documented here.
 
-[Unreleased]: https://github.com/humanbound/humanbound/compare/v2.15.0...HEAD
+[Unreleased]: https://github.com/humanbound/humanbound/compare/v2.16.0...HEAD
+[2.16.0]: https://github.com/humanbound/humanbound/releases/tag/v2.16.0
 [2.15.0]: https://github.com/humanbound/humanbound/releases/tag/v2.15.0
 [2.14.0]: https://github.com/humanbound/humanbound/releases/tag/v2.14.0
 [2.13.0]: https://github.com/humanbound/humanbound/releases/tag/v2.13.0

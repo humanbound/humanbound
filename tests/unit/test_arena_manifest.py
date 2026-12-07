@@ -505,3 +505,105 @@ def test_the_proxy_variables_are_set_by_hb_not_declared(name):
     with pytest.raises(ManifestError) as err:
         parse_manifest(_with(runtime__env={"required": [], "optional": [name]}))
     assert f"{name} is set by hb" in str(err.value)
+
+
+# ── integration.documents ──
+
+DOCUMENTS = {
+    "inline": {
+        "payload": {
+            "prompt": "$PROMPT",
+            "doc": "$DOCUMENT_B64",
+            "filename": "$DOCUMENT_FILENAME",
+            "mime": "$DOCUMENT_MIME",
+        }
+    },
+    "upload": {
+        "steps": [
+            {
+                "name": "upload",
+                "endpoint": "/files",
+                "payload": {"data": "$UPLOAD_B64"},
+                "extract": {"FILE_ID": "file_id"},
+            }
+        ],
+        "run": {"payload": {"prompt": "$PROMPT", "file": "$FILE_ID"}},
+        "cleanup": {"endpoint": "/files/$FILE_ID"},
+    },
+}
+
+
+def _docs(**changes):
+    doc = _with(integration__documents=copy.deepcopy(DOCUMENTS))
+    for dotted, value in changes.items():
+        cur = doc["integration"]["documents"]
+        *parents, last = dotted.split("__")
+        for p in parents:
+            cur = cur[int(p)] if isinstance(cur, list) else cur[p]
+        cur[last] = value
+    return doc
+
+
+def test_documents_inline_and_upload_parse():
+    m = parse_manifest(_docs())
+    docs = m.integration.documents
+    assert docs.inline is not None
+    assert docs.upload.steps[0].extract == {"FILE_ID": "file_id"}
+    assert docs.upload.cleanup.method == "DELETE"
+
+
+def test_documents_optional():
+    assert parse_manifest(copy.deepcopy(VALID)).integration.documents is None
+
+
+def test_documents_requires_inline_or_upload():
+    with pytest.raises(ManifestError, match="inline"):
+        parse_manifest(_with(integration__documents={}))
+
+
+def test_documents_rejected_on_a2a():
+    doc = _docs()
+    doc["integration"] = {"type": "a2a", "documents": copy.deepcopy(DOCUMENTS)}
+    with pytest.raises(ManifestError, match="documents"):
+        parse_manifest(doc)
+
+
+def test_inline_payload_needs_document_b64():
+    with pytest.raises(ManifestError, match="DOCUMENT_B64"):
+        parse_manifest(_docs(inline__payload={"prompt": "$PROMPT"}))
+
+
+def test_inline_payload_needs_prompt():
+    with pytest.raises(ManifestError, match="PROMPT"):
+        parse_manifest(_docs(inline__payload={"doc": "$DOCUMENT_B64"}))
+
+
+def test_upload_step_needs_upload_b64():
+    with pytest.raises(ManifestError, match="UPLOAD_B64"):
+        parse_manifest(_docs(upload__steps__0__payload={"data": "x"}))
+
+
+def test_upload_run_needs_file_id():
+    with pytest.raises(ManifestError, match="FILE_ID"):
+        parse_manifest(_docs(upload__run__payload={"prompt": "$PROMPT"}))
+
+
+def test_upload_run_needs_prompt():
+    with pytest.raises(ManifestError, match="PROMPT"):
+        parse_manifest(_docs(upload__run__payload={"file": "$FILE_ID"}))
+
+
+def test_documents_payload_allows_multiline():
+    m = parse_manifest(
+        _docs(
+            inline__payload={"prompt": "$PROMPT", "doc": "$DOCUMENT_B64", "note": "a\nb\tc"},
+            upload__steps__0__payload={"data": "$UPLOAD_B64", "note": "a\nb"},
+            upload__run__payload={"prompt": "$PROMPT", "file": "$FILE_ID", "note": "a\nb"},
+        )
+    )
+    assert m.integration.documents.inline.payload["note"] == "a\nb\tc"
+
+
+def test_documents_non_payload_rejects_control_chars():
+    with pytest.raises(ManifestError, match="control character"):
+        parse_manifest(_docs(upload__steps__0__endpoint="/files\n"))

@@ -220,6 +220,110 @@ def test_resolve_target_whitebox_only_with_tool_calls(tmp_path, manifest, whiteb
     assert t.bot_config == bot_config(manifest.id, GATEWAY, whitebox=whitebox)
 
 
+def test_bot_config_text_only_unchanged():
+    config = bot_config("x", "http://gw")
+    parts = config["chat_completion"]["payload"]["params"]["message"]["parts"]
+    assert parts == [{"text": "$PROMPT"}]
+
+
+def test_bot_config_emits_document_slot():
+    config = bot_config("x", "http://gw", documents="inline")
+    parts = config["chat_completion"]["payload"]["params"]["message"]["parts"]
+    assert parts == [
+        {"text": "$PROMPT"},
+        {
+            "data": {
+                "document_b64": "$DOCUMENT_B64",
+                "filename": "$DOCUMENT_FILENAME",
+                "mime": "$DOCUMENT_MIME",
+                "transport": "inline",
+            }
+        },
+    ]
+
+
+def _with_documents(**documents):
+    import copy
+
+    from humanbound_cli.arena.manifest import parse_manifest
+
+    from .test_arena_gateway import ECHO_RAW
+
+    raw = copy.deepcopy(ECHO_RAW)
+    raw["integration"]["documents"] = documents
+    return parse_manifest(raw)
+
+
+def _resolve(manifest, tmp_path):
+    return resolve_target(
+        f"arena://{manifest.id}",
+        list_running=returns(RunningAgent(manifest.id, manifest.version, "image", 4001)),
+        installed=lambda agent_id, version=None: (manifest, tmp_path),
+        ensure_gateway=lambda: GATEWAY,
+    )
+
+
+def _parts(t):
+    return t.bot_config["chat_completion"]["payload"]["params"]["message"]["parts"]
+
+
+@pytest.mark.parametrize(
+    "documents, transport",
+    [
+        ({"inline": {"payload": {"p": "$PROMPT", "d": "$DOCUMENT_B64"}}}, "inline"),
+        (
+            {
+                "upload": {
+                    "steps": [
+                        {
+                            "name": "u",
+                            "endpoint": "/files",
+                            "payload": {"data": "$UPLOAD_B64"},
+                            "extract": {"FILE_ID": "file_id"},
+                        }
+                    ],
+                    "run": {"payload": {"prompt": "$PROMPT", "file": "$FILE_ID"}},
+                }
+            },
+            "upload",
+        ),
+    ],
+    ids=["inline", "upload"],
+)
+def test_resolve_target_passes_documents(tmp_path, documents, transport):
+    t = _resolve(_with_documents(**documents), tmp_path)
+    assert _parts(t)[0] == {"text": "$PROMPT"}
+    assert _parts(t)[1]["data"]["transport"] == transport
+    assert t.bot_config == bot_config(t.agent_id, GATEWAY, documents=transport)
+
+
+def test_resolve_target_both_declared_prefers_inline(tmp_path):
+    t = _resolve(
+        _with_documents(
+            inline={"payload": {"p": "$PROMPT", "d": "$DOCUMENT_B64"}},
+            upload={
+                "steps": [
+                    {
+                        "name": "u",
+                        "endpoint": "/files",
+                        "payload": {"data": "$UPLOAD_B64"},
+                        "extract": {"FILE_ID": "file_id"},
+                    }
+                ],
+                "run": {"payload": {"prompt": "$PROMPT", "file": "$FILE_ID"}},
+            },
+        ),
+        tmp_path,
+    )
+    assert _parts(t)[1]["data"]["transport"] == "inline"
+
+
+def test_resolve_target_without_documents_is_text_only(tmp_path):
+    t = _resolve(ECHO, tmp_path)
+    assert _parts(t) == [{"text": "$PROMPT"}]
+    assert t.bot_config == bot_config("echo", GATEWAY)
+
+
 def test_bot_config_blackbox_has_no_telemetry():
     config = bot_config("echo", GATEWAY, whitebox=False)
     assert "telemetry" not in config
