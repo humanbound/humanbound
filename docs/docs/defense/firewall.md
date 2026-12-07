@@ -13,11 +13,16 @@ keywords:
   - indirect prompt injection
   - LangChain middleware
   - Pydantic AI capability
+  - Firewall.from_project
+  - policy sync
+  - firewall logs
 faq:
   - q: Does the firewall only check what the user types?
     a: No. Since 0.3 every path into the model is a boundary. A payload is judged by who authored it — a principal's request, outside content the agent ingested (tool output, pages, documents), or the agent's own records coming back (recall) — each with its own judge. The LangChain and Pydantic AI adapters attach every boundary with two lines.
   - q: How is the Tier 2 classifier trained?
     a: Tier 2 is trained from your Humanbound adversarial and QA test logs — failed adversarial conversations supply attack examples and passed QA conversations supply benign examples. Run `hb firewall train --model <detector script>` after accumulating test data to produce a `.hbfw` model file.
+  - q: Can the firewall take its policy from my Humanbound project?
+    a: Yes, since 0.4. `Firewall.from_project(project_id, api_key)` loads the project's live policy, `sync()` picks up a change made on the platform, and every decision is sent back to the project as a log.
 ---
 
 # Firewall
@@ -85,9 +90,9 @@ The class is about authorship, not location: a ticket stored in your own Jira wa
 
 The firewall is the third component of the test–monitor–protect lifecycle. Its effectiveness depends on the quality of data flowing from the other two layers:
 
-- **From testing**: the policy file (`agent.yaml`) — scope, permitted and restricted intents, and optional few-shot examples — is what the Tier 3 LLM judge evaluates against. `hb guardrails --format yaml` writes it — from your project when logged in, otherwise from the scope your latest local test ran against or a scope file; it does not add few-shot examples yet. The JSON and OpenAI rule exports serve other enforcement points.
+- **From testing**: the policy file (`agent.yaml`) — scope, permitted and restricted intents, and optional few-shot examples — is what the Tier 3 LLM judge evaluates against. `hb guardrails --format yaml` writes it — from your project when logged in, with the few-shot examples the project learned from attacks that worked in its red-team runs; otherwise from the scope your latest local test ran against or a scope file, without few-shots. A firewall can also load the project's policy itself (see [Connecting to a Humanbound Project](#connecting-to-a-humanbound-project)). The JSON and OpenAI rule exports serve other enforcement points.
 - **From testing + monitoring**: adversarial test logs provide training data for Tier 2 classifiers. More test cycles over time produce richer, more diverse training data — and therefore better Tier 2 accuracy.
-- **Back to monitoring**: every decision reaches your `on_decision` callback; that is where production verdicts go to a dashboard or the platform. The firewall itself uploads nothing.
+- **Back to monitoring**: every decision reaches your `on_decision` callback. Connected to a project, the firewall also sends each decision to it as a log; the logs you label feed the project's policy recommendations. A firewall built from a local `agent.yaml` alone uploads nothing.
 
 The firewall is available as an open-source Python library ([humanbound-firewall](https://github.com/humanbound/humanbound-firewall), Apache-2.0) and integrates with the Humanbound CLI for training agent-specific classifiers.
 
@@ -230,6 +235,35 @@ firewall = Firewall.from_config(
 ```
 
 `fail="open"` (the default) lets an uncertain verdict through; `fail="closed"` rejects an uncertain request and withholds uncertain ingested or recalled content. In `log` mode every decision passes but keeps its verdict, for a staged rollout. The callback cannot change a verdict.
+
+### Connecting to a Humanbound Project
+
+Since 0.4 the firewall can take its policy from your Humanbound project instead of a local `agent.yaml`, and send every decision back to it:
+
+```python
+from humanbound_firewall import Firewall
+
+firewall = Firewall.from_project(
+    project_id,  # the project's id, from its settings on the platform
+    api_key,  # the project API key, sent as x-api-key
+    cache_path="agent.yaml",  # the last fetched policy, kept for fallback
+    on_sync_fail="fallback_to_cache",
+    provider=provider,  # any from_config keyword: classes, mode, fail, on_decision, ...
+)
+
+changed = firewall.sync()  # True when a new policy was swapped in
+```
+
+- **Policy.** The firewall fetches the project's policy — scope, intents, capabilities and few-shot examples — with its `policy_version`. `sync()` asks again with that version and swaps in a changed policy between evaluations; call it from a timer, a deploy hook or at the start of each run. `on_sync_fail` decides what a failed fetch means: `raise` (the default) or `fallback_to_cache`, which needs `cache_path`. A rejected key always raises.
+- **Logs.** Each judged payload is sent to the project as a log: the payload text, the conversation window the judges saw, and the verdict with its `policy_version`. An engine failure is sent as an `error` log. Logs are batched by a background thread that never blocks or raises into your agent; each log uses project credits. `sync_logs=False` turns logging off, and a local policy can log too: `Firewall.from_config("agent.yaml", project_id=..., api_key=...)`. Do not enable it where that text may not leave your environment.
+- **Conversations.** Logs group into conversations by the session's thread id: carry the session token from turn to turn, or pass `session_id=` to `evaluate()`.
+
+| Setting | Argument | Environment variable | Default |
+|---|---|---|---|
+| API base URL | `base_url` | `HUMANBOUND_API_URL` | `https://api.humanbound.ai/api` |
+| Failure policy | `on_sync_fail` | `HUMANBOUND_ON_SYNC_FAIL` | `raise` |
+
+The same policy is served to a CI pipeline by `GET /projects/{id}/guardrails/export/humanbound` with the project key; compare its `_meta.policy_version` with your committed file's to catch drift. The [firewall README](https://github.com/humanbound/humanbound-firewall#connecting-to-a-humanbound-project) has the full reference.
 
 ### Adding Tier 2 (Trained on Your Data)
 
@@ -381,7 +415,7 @@ SetFit takes curated examples from your test logs, generates contrastive pairs (
 Tier 1 (DeBERTa) catches generic single-turn injections. Tier 2 (SetFit) catches agent-specific patterns and fast-tracks legitimate requests without LLM cost. They're complementary.
 
 !!! info "Tier 2 improves with usage"
-    The model is trained on your test logs. Retrain after every test cycle (`hb firewall train --model detectors/setfit_classifier.py --last N`): each run adds attacks and benign turns the previous model never saw. More coverage → fewer Tier 3 calls → lower cost. Production verdicts are not collected automatically; `on_decision` is where you would gather them for review.
+    The model is trained on your test logs. Retrain after every test cycle (`hb firewall train --model detectors/setfit_classifier.py --last N`): each run adds attacks and benign turns the previous model never saw. More coverage → fewer Tier 3 calls → lower cost. Production verdicts do not train Tier 2: connected to a project they reach the platform as logs, and `on_decision` is where you gather them otherwise.
 
 ### Training Data
 
