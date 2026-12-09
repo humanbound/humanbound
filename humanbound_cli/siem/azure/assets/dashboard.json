@@ -1,0 +1,624 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "workspace-param",
+            "version": "KqlParameterItem/1.0",
+            "name": "Workspace",
+            "type": 5,
+            "isRequired": true,
+            "isHiddenWhenLocked": true,
+            "typeSettings": {
+              "resourceTypeFilter": {
+                "microsoft.operationalinsights/workspaces": true
+              },
+              "additionalResourceOptions": [
+                "value::1"
+              ]
+            },
+            "value": "value::1"
+          },
+          {
+            "id": "time-range",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "type": 4,
+            "isRequired": true,
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 2592000000
+                },
+                {
+                  "durationMs": 7776000000
+                }
+              ],
+              "allowCustom": true
+            },
+            "value": {
+              "durationMs": 7776000000
+            }
+          },
+          {
+            "id": "project-filter",
+            "version": "KqlParameterItem/1.0",
+            "name": "ProjectId",
+            "type": 2,
+            "isRequired": false,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "union isfuzzy=true AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| distinct ProjectId\n| where isnotempty(ProjectId)\n| order by ProjectId asc",
+            "crossComponentResources": [
+              "{Workspace}"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "*",
+              "showDefault": false
+            },
+            "value": [
+              "value::all"
+            ],
+            "queryType": 0,
+            "resourceType": "microsoft.operationalinsights/workspaces"
+          }
+        ],
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces"
+      },
+      "name": "parameters"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "<div style=\"border-left:4px solid #FD9506;padding:6px 14px;background:#1E2323;color:#fff;border-radius:6px\"><span style=\"font-size:18px;font-weight:600\">Humanbound</span> <span style=\"color:#FD9506;font-weight:600\">AI Security</span> <span style=\"color:#cfc9bd\">&mdash; CISO dashboard</span><br/><span style=\"color:#9aa09f;font-size:12px\">We test what Defender defends, and see what it can't &middot; table <code>AISecurityEvents_CL</code></span></div>"
+      },
+      "name": "header"
+    },
+    {
+      "type": 11,
+      "content": {
+        "version": "LinkItem/1.0",
+        "style": "tabs",
+        "links": [
+          {
+            "id": "t-exec",
+            "linkTarget": "parameter",
+            "linkLabel": "Executive",
+            "subTarget": "exec",
+            "style": "link",
+            "parameterName": "tab",
+            "value": "exec"
+          },
+          {
+            "id": "t-estate",
+            "linkTarget": "parameter",
+            "linkLabel": "AI Estate",
+            "subTarget": "estate",
+            "style": "link",
+            "parameterName": "tab",
+            "value": "estate"
+          },
+          {
+            "id": "t-find",
+            "linkTarget": "parameter",
+            "linkLabel": "Findings",
+            "subTarget": "find",
+            "style": "link",
+            "parameterName": "tab",
+            "value": "find"
+          },
+          {
+            "id": "t-fw",
+            "linkTarget": "parameter",
+            "linkLabel": "Framework",
+            "subTarget": "fw",
+            "style": "link",
+            "parameterName": "tab",
+            "value": "fw"
+          },
+          {
+            "id": "t-inc",
+            "linkTarget": "parameter",
+            "linkLabel": "Incidents",
+            "subTarget": "inc",
+            "style": "link",
+            "parameterName": "tab",
+            "value": "inc"
+          }
+        ]
+      },
+      "name": "tabs"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| summarize\n    ActiveProjects = dcountif(ProjectId, isnotempty(ProjectId)),\n    OpenFindings = countif(EventType == 'finding.created'),\n    Critical = countif(EventType == 'finding.created' and Severity == 'critical'),\n    Regressions = countif(EventType == 'finding.regressed')",
+              "size": 0,
+              "title": "Posture & activity",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "tiles",
+              "gridSettings": {},
+              "tileSettings": {
+                "showBorder": false
+              }
+            },
+            "name": "exec-kpi"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType == 'posture.grade_changed'\n| summarize arg_max(TimeGenerated, NewGrade, PostureScore) by ProjectId\n| summarize AvgScore = round(avg(PostureScore), 1), LowestGrade = max(NewGrade)",
+              "size": 0,
+              "title": "Latest posture grade",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "tiles",
+              "gridSettings": {},
+              "tileSettings": {
+                "showBorder": false
+              }
+            },
+            "name": "exec-posture"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType == 'posture.grade_changed'\n| summarize AvgScore = avg(PostureScore) by bin(TimeGenerated, 1d)\n| order by TimeGenerated asc",
+              "size": 0,
+              "title": "Posture score trend",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "timechart"
+            },
+            "name": "exec-trend"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| summarize Events = count() by EventType\n| order by Events desc",
+              "size": 0,
+              "title": "Event volume by type",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "barchart"
+            },
+            "name": "exec-volume"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType in ('finding.regressed', 'drift.detected')\n| project TimeGenerated, EventType, Severity, Title, ProjectId, OccurrenceCount, DriftMagnitude\n| order by TimeGenerated desc\n| take 20",
+              "size": 0,
+              "title": "Regression & drift \u2014 our wedge",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "table"
+            },
+            "name": "exec-regression"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType == 'finding.created' and Severity == 'critical'\n| project TimeGenerated, Title, ProjectId, OwaspId, Category, EvidenceUrl\n| order by TimeGenerated desc\n| take 20",
+              "size": 0,
+              "title": "Action required \u2014 open critical findings",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "table"
+            },
+            "name": "exec-action"
+          }
+        ]
+      },
+      "conditionalVisibilities": [
+        {
+          "parameterName": "tab",
+          "comparison": "isEqualTo",
+          "value": "exec"
+        }
+      ],
+      "name": "g-exec"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "The AI estate in one view: agents you build and test, plus AI your people run on their endpoints. This is what Defender for Cloud AI-SPM does not see.",
+              "style": "info"
+            },
+            "name": "estate-lede"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| summarize\n    Discovered = max(Discovered),\n    Tested = max(Tested),\n    Unsanctioned = dcountif(AssetName, EventType == 'shadowai.found' and Sanctioned == false)\n| extend BlindSpots = Discovered - Tested",
+              "size": 0,
+              "title": "Estate coverage",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "tiles",
+              "gridSettings": {},
+              "tileSettings": {
+                "showBorder": false
+              }
+            },
+            "name": "estate-kpi"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType == 'shadowai.found'\n| summarize Assets = dcount(AssetName) by Status = iff(Sanctioned, 'Sanctioned', 'Unsanctioned')",
+              "size": 0,
+              "title": "Sanctioned vs shadow AI",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "piechart"
+            },
+            "name": "estate-sanctioned"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType == 'shadowai.found' and Sanctioned == false\n| summarize Endpoints = max(EndpointCount), Hosts = dcount(Host), LastSeen = max(TimeGenerated), Kind = any(AssetKind) by AssetName\n| order by Endpoints desc",
+              "size": 0,
+              "title": "Unmonitored \u2014 shadow AI by endpoint exposure",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "table"
+            },
+            "name": "estate-unmonitored"
+          }
+        ]
+      },
+      "conditionalVisibilities": [
+        {
+          "parameterName": "tab",
+          "comparison": "isEqualTo",
+          "value": "estate"
+        }
+      ],
+      "name": "g-estate"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "Findings replicated from Humanbound with framework tags derived at ingest. Evidence shows a summary + deep link; full transcript when the evidence tier allows.",
+              "style": "info"
+            },
+            "name": "find-lede"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType startswith 'finding.'\n| summarize Findings = count() by Severity\n| order by Findings desc",
+              "size": 0,
+              "title": "Findings by severity",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "tiles",
+              "gridSettings": {},
+              "tileSettings": {
+                "showBorder": false
+              }
+            },
+            "name": "find-sev"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType startswith 'finding.'\n| summarize arg_max(TimeGenerated, Severity, Title, Category, OwaspId, AtlasTechnique, FindingStatus, ProjectId, OccurrenceCount, EvidenceUrl) by FindingId\n| project TimeGenerated, Severity, Title, Category, OwaspId, AtlasTechnique, FindingStatus, ProjectId, OccurrenceCount, EvidenceUrl\n| order by TimeGenerated desc",
+              "size": 0,
+              "title": "Findings",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "table"
+            },
+            "name": "find-grid"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType startswith 'finding.' and Severity == 'critical'\n| project TimeGenerated, Title, ProjectId, EvidenceSummary, EvidenceUrl, EvidenceFull\n| order by TimeGenerated desc\n| take 25",
+              "size": 0,
+              "title": "Evidence \u2014 critical findings",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "table"
+            },
+            "name": "find-evidence"
+          }
+        ]
+      },
+      "conditionalVisibilities": [
+        {
+          "parameterName": "tab",
+          "comparison": "isEqualTo",
+          "value": "find"
+        }
+      ],
+      "name": "g-find"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "Every finding tagged at ingest. OWASP LLM Top 10 (2025) is the primary lens; MITRE ATLAS gives the detection vocabulary; NIST AI RMF and the EU AI Act frame governance.",
+              "style": "info"
+            },
+            "name": "fw-lede"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType startswith 'finding.' and isnotempty(OwaspId)\n| summarize Critical = countif(Severity == 'critical'), High = countif(Severity == 'high'),\n    Medium = countif(Severity == 'medium'), Low = countif(Severity == 'low')\n    by OwaspId, OwaspCategory\n| order by OwaspId asc",
+              "size": 0,
+              "title": "OWASP LLM Top 10 (2025) by severity",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "table"
+            },
+            "name": "fw-owasp"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType startswith 'finding.' and isnotempty(AtlasTechnique)\n| summarize Findings = count(), Projects = dcount(ProjectId) by AtlasTechnique\n| order by Findings desc",
+              "size": 0,
+              "title": "MITRE ATLAS techniques observed",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "barchart"
+            },
+            "name": "fw-atlas"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where TimeGenerated {TimeRange}\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\n| where EventType startswith 'finding.' and isnotempty(OwaspId)\n| summarize Findings = count(), Critical = countif(Severity == 'critical') by NistFunction, EuAiActTier\n| order by Findings desc",
+              "size": 0,
+              "title": "NIST AI RMF & EU AI Act coverage",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "table"
+            },
+            "name": "fw-gov"
+          }
+        ]
+      },
+      "conditionalVisibilities": [
+        {
+          "parameterName": "tab",
+          "comparison": "isEqualTo",
+          "value": "fw"
+        }
+      ],
+      "name": "g-fw"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "Humanbound findings become Sentinel incidents via analytic rules, entity-mapped so they correlate with Defender's runtime AI alerts. The retest playbook closes the loop.",
+              "style": "info"
+            },
+            "name": "inc-lede"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "SecurityIncident\n| where TimeGenerated {TimeRange}\n| where Title has 'Humanbound'\n| summarize arg_max(TimeGenerated, Status, Severity) by IncidentNumber\n| summarize Opened = count(), Active = countif(Status != 'Closed'), Closed = countif(Status == 'Closed'), HighSev = countif(Severity in ('High', 'Critical'))",
+              "size": 0,
+              "title": "Incident funnel (Humanbound rules)",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "tiles",
+              "gridSettings": {},
+              "tileSettings": {
+                "showBorder": false
+              }
+            },
+            "name": "inc-kpi"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "SecurityIncident\n| where TimeGenerated {TimeRange}\n| where Title has 'Humanbound'\n| summarize arg_max(TimeGenerated, Severity, Status, Title) by IncidentNumber\n| project TimeGenerated, IncidentNumber, Severity, Status, Title\n| order by TimeGenerated desc\n| take 30",
+              "size": 0,
+              "title": "Recent incidents",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [
+                "{Workspace}"
+              ],
+              "visualization": "table"
+            },
+            "name": "inc-recent"
+          },
+          {
+            "type": 1,
+            "content": {
+              "json": "<b>Retest playbook (Logic App)</b> \u2014 the loop no guardrail vendor offers:<br/>1. Sentinel incident raised on a <b>critical finding</b> &rarr; 2. playbook calls <b>Humanbound &middot; retest finding</b> &rarr; 3. Humanbound re-runs the adversarial test &rarr; 4. verdict <b>written back</b> onto the incident &rarr; 5. incident <b>auto-closes</b> if remediation is verified.<br/><span style=\"color:#686D6D\">Entities mapped per incident: agent/resource &middot; account &middot; host.</span>"
+            },
+            "name": "inc-playbook"
+          }
+        ]
+      },
+      "conditionalVisibilities": [
+        {
+          "parameterName": "tab",
+          "comparison": "isEqualTo",
+          "value": "inc"
+        }
+      ],
+      "name": "g-inc"
+    }
+  ],
+  "fallbackResourceIds": [],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

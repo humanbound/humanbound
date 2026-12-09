@@ -1,0 +1,2247 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.40.2.10011",
+      "templateHash": "14913919288141531369"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Azure region for all resources"
+      }
+    },
+    "workspaceName": {
+      "type": "string",
+      "defaultValue": "la-humanbound",
+      "metadata": {
+        "description": "Name of the Log Analytics workspace"
+      }
+    },
+    "retentionDays": {
+      "type": "int",
+      "defaultValue": 90,
+      "metadata": {
+        "description": "Data retention in days"
+      }
+    },
+    "evidenceIngestion": {
+      "type": "string",
+      "defaultValue": "critical-only",
+      "allowedValues": [
+        "summary",
+        "critical-only",
+        "full"
+      ],
+      "metadata": {
+        "description": "Evidence replication tier (ingest-cost / residency control)"
+      }
+    },
+    "enableHbScanSource": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Enable the hb-scan (shadow-AI) webhook source"
+      }
+    },
+    "enableRetestPlaybook": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Deploy the critical-incident retest playbook (Logic App)"
+      }
+    },
+    "organisationId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Humanbound organisation id (for webhook registration + retest)"
+      }
+    },
+    "humanboundApiBase": {
+      "type": "string",
+      "defaultValue": "https://api.humanbound.ai",
+      "metadata": {
+        "description": "Humanbound API base URL"
+      }
+    },
+    "humanboundAppBase": {
+      "type": "string",
+      "defaultValue": "https://app.humanbound.ai",
+      "metadata": {
+        "description": "Humanbound app base URL (evidence deep links)"
+      }
+    },
+    "agentResourceMap": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional JSON map projectId -> Azure resourceId (best-effort entity correlation)"
+      }
+    },
+    "webhookSecret": {
+      "type": "securestring",
+      "defaultValue": "[newGuid()]",
+      "metadata": {
+        "description": "Platform webhook HMAC secret (generated if left empty)"
+      }
+    },
+    "hbscanWebhookSecret": {
+      "type": "securestring",
+      "defaultValue": "[newGuid()]",
+      "metadata": {
+        "description": "hb-scan webhook HMAC secret (generated if left empty)"
+      }
+    },
+    "humanboundApiKey": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Humanbound API key from the console (stored in Key Vault)"
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "log-analytics",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "workspaceName": {
+            "value": "[parameters('workspaceName')]"
+          },
+          "retentionDays": {
+            "value": "[parameters('retentionDays')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "14502652963725189248"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "workspaceName": {
+              "type": "string"
+            },
+            "retentionDays": {
+              "type": "int"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.OperationalInsights/workspaces",
+              "apiVersion": "2023-09-01",
+              "name": "[parameters('workspaceName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "sku": {
+                  "name": "PerGB2018"
+                },
+                "retentionInDays": "[parameters('retentionDays')]"
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/tables",
+              "apiVersion": "2022-10-01",
+              "name": "[format('{0}/{1}', parameters('workspaceName'), 'AISecurityEvents_CL')]",
+              "properties": {
+                "schema": {
+                  "name": "AISecurityEvents_CL",
+                  "columns": [
+                    {
+                      "name": "TimeGenerated",
+                      "type": "datetime",
+                      "description": "Event timestamp"
+                    },
+                    {
+                      "name": "EventType",
+                      "type": "string",
+                      "description": "Event type identifier"
+                    },
+                    {
+                      "name": "Source",
+                      "type": "string",
+                      "description": "Event source: platform | hbscan"
+                    },
+                    {
+                      "name": "OrganisationId",
+                      "type": "string",
+                      "description": "Organisation UUID"
+                    },
+                    {
+                      "name": "ProjectId",
+                      "type": "string",
+                      "description": "Project UUID"
+                    },
+                    {
+                      "name": "Severity",
+                      "type": "string",
+                      "description": "Event severity: critical, high, medium, low, info"
+                    },
+                    {
+                      "name": "Title",
+                      "type": "string",
+                      "description": "Human-readable event title"
+                    },
+                    {
+                      "name": "Description",
+                      "type": "string",
+                      "description": "Event description for ticketing"
+                    },
+                    {
+                      "name": "Category",
+                      "type": "string",
+                      "description": "Finding category"
+                    },
+                    {
+                      "name": "ThreatClass",
+                      "type": "string",
+                      "description": "Unified threat-class key (crosswalk source)"
+                    },
+                    {
+                      "name": "OwaspId",
+                      "type": "string",
+                      "description": "OWASP LLM Top 10 id (LLM01..LLM10), derived"
+                    },
+                    {
+                      "name": "OwaspCategory",
+                      "type": "string",
+                      "description": "OWASP LLM Top 10 label, derived"
+                    },
+                    {
+                      "name": "AtlasTechnique",
+                      "type": "string",
+                      "description": "MITRE ATLAS technique id, derived"
+                    },
+                    {
+                      "name": "NistFunction",
+                      "type": "string",
+                      "description": "NIST AI RMF function, derived"
+                    },
+                    {
+                      "name": "EuAiActTier",
+                      "type": "string",
+                      "description": "EU AI Act risk tier, derived"
+                    },
+                    {
+                      "name": "FindingId",
+                      "type": "string",
+                      "description": "Finding UUID (finding events only)"
+                    },
+                    {
+                      "name": "FindingStatus",
+                      "type": "string",
+                      "description": "Finding status: open, regressed, fixed, stale"
+                    },
+                    {
+                      "name": "OldGrade",
+                      "type": "string",
+                      "description": "Previous posture grade (grade_changed only)"
+                    },
+                    {
+                      "name": "NewGrade",
+                      "type": "string",
+                      "description": "New posture grade (grade_changed only)"
+                    },
+                    {
+                      "name": "PostureScore",
+                      "type": "real",
+                      "description": "Posture score 0-100"
+                    },
+                    {
+                      "name": "DriftMagnitude",
+                      "type": "real",
+                      "description": "Drift magnitude 0.0-1.0"
+                    },
+                    {
+                      "name": "CampaignPhase",
+                      "type": "string",
+                      "description": "ASCAM campaign phase/activity"
+                    },
+                    {
+                      "name": "BeforeScore",
+                      "type": "real",
+                      "description": "Posture score before campaign"
+                    },
+                    {
+                      "name": "AfterScore",
+                      "type": "real",
+                      "description": "Posture score after campaign"
+                    },
+                    {
+                      "name": "OldPhase",
+                      "type": "string",
+                      "description": "Previous ASCAM phase"
+                    },
+                    {
+                      "name": "NewPhase",
+                      "type": "string",
+                      "description": "New ASCAM phase"
+                    },
+                    {
+                      "name": "OccurrenceCount",
+                      "type": "int",
+                      "description": "Finding occurrence count"
+                    },
+                    {
+                      "name": "AgentResourceId",
+                      "type": "string",
+                      "description": "Agent/resource id (best-effort entity)"
+                    },
+                    {
+                      "name": "Account",
+                      "type": "string",
+                      "description": "Account/user (hb-scan events)"
+                    },
+                    {
+                      "name": "Host",
+                      "type": "string",
+                      "description": "Host/device (hb-scan events)"
+                    },
+                    {
+                      "name": "EvidenceSummary",
+                      "type": "string",
+                      "description": "Short evidence summary (always present)"
+                    },
+                    {
+                      "name": "EvidenceFull",
+                      "type": "string",
+                      "description": "Full transcript (tiered by evidenceIngestion)"
+                    },
+                    {
+                      "name": "EvidenceUrl",
+                      "type": "string",
+                      "description": "Deep link to the finding in Humanbound"
+                    },
+                    {
+                      "name": "AssetName",
+                      "type": "string",
+                      "description": "Discovered AI asset name (hb-scan)"
+                    },
+                    {
+                      "name": "AssetKind",
+                      "type": "string",
+                      "description": "AI asset kind (hb-scan)"
+                    },
+                    {
+                      "name": "Sanctioned",
+                      "type": "boolean",
+                      "description": "Whether the AI asset is sanctioned (hb-scan)"
+                    },
+                    {
+                      "name": "EndpointCount",
+                      "type": "int",
+                      "description": "Endpoints the asset appears on (hb-scan)"
+                    },
+                    {
+                      "name": "Discovered",
+                      "type": "int",
+                      "description": "AI assets discovered (coverage)"
+                    },
+                    {
+                      "name": "Tested",
+                      "type": "int",
+                      "description": "AI assets tested/monitored (coverage)"
+                    },
+                    {
+                      "name": "RawPayload",
+                      "type": "dynamic",
+                      "description": "Full event data as JSON"
+                    }
+                  ]
+                },
+                "retentionInDays": "[parameters('retentionDays')]",
+                "totalRetentionInDays": "[parameters('retentionDays')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "workspaceId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]"
+            },
+            "workspaceResourceId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]"
+            },
+            "workspaceCustomerId": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName')), '2023-09-01').customerId]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "data-collection",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "workspaceId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'log-analytics'), '2025-04-01').outputs.workspaceId.value]"
+          },
+          "workspaceName": {
+            "value": "[parameters('workspaceName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "3617570672226409719"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            },
+            "workspaceName": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "dceName": "[format('dce-{0}', parameters('workspaceName'))]",
+            "dcrName": "[format('dcr-{0}', parameters('workspaceName'))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Insights/dataCollectionEndpoints",
+              "apiVersion": "2022-06-01",
+              "name": "[variables('dceName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "networkAcls": {
+                  "publicNetworkAccess": "Enabled"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Insights/dataCollectionRules",
+              "apiVersion": "2022-06-01",
+              "name": "[variables('dcrName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', variables('dceName'))]",
+                "streamDeclarations": {
+                  "Custom-AISecurityEvents_CL": {
+                    "columns": [
+                      {
+                        "name": "TimeGenerated",
+                        "type": "datetime"
+                      },
+                      {
+                        "name": "EventType",
+                        "type": "string"
+                      },
+                      {
+                        "name": "Source",
+                        "type": "string"
+                      },
+                      {
+                        "name": "OrganisationId",
+                        "type": "string"
+                      },
+                      {
+                        "name": "ProjectId",
+                        "type": "string"
+                      },
+                      {
+                        "name": "Severity",
+                        "type": "string"
+                      },
+                      {
+                        "name": "Title",
+                        "type": "string"
+                      },
+                      {
+                        "name": "Description",
+                        "type": "string"
+                      },
+                      {
+                        "name": "Category",
+                        "type": "string"
+                      },
+                      {
+                        "name": "ThreatClass",
+                        "type": "string"
+                      },
+                      {
+                        "name": "OwaspId",
+                        "type": "string"
+                      },
+                      {
+                        "name": "OwaspCategory",
+                        "type": "string"
+                      },
+                      {
+                        "name": "AtlasTechnique",
+                        "type": "string"
+                      },
+                      {
+                        "name": "NistFunction",
+                        "type": "string"
+                      },
+                      {
+                        "name": "EuAiActTier",
+                        "type": "string"
+                      },
+                      {
+                        "name": "FindingId",
+                        "type": "string"
+                      },
+                      {
+                        "name": "FindingStatus",
+                        "type": "string"
+                      },
+                      {
+                        "name": "OldGrade",
+                        "type": "string"
+                      },
+                      {
+                        "name": "NewGrade",
+                        "type": "string"
+                      },
+                      {
+                        "name": "PostureScore",
+                        "type": "real"
+                      },
+                      {
+                        "name": "DriftMagnitude",
+                        "type": "real"
+                      },
+                      {
+                        "name": "CampaignPhase",
+                        "type": "string"
+                      },
+                      {
+                        "name": "BeforeScore",
+                        "type": "real"
+                      },
+                      {
+                        "name": "AfterScore",
+                        "type": "real"
+                      },
+                      {
+                        "name": "OldPhase",
+                        "type": "string"
+                      },
+                      {
+                        "name": "NewPhase",
+                        "type": "string"
+                      },
+                      {
+                        "name": "OccurrenceCount",
+                        "type": "int"
+                      },
+                      {
+                        "name": "AgentResourceId",
+                        "type": "string"
+                      },
+                      {
+                        "name": "Account",
+                        "type": "string"
+                      },
+                      {
+                        "name": "Host",
+                        "type": "string"
+                      },
+                      {
+                        "name": "EvidenceSummary",
+                        "type": "string"
+                      },
+                      {
+                        "name": "EvidenceFull",
+                        "type": "string"
+                      },
+                      {
+                        "name": "EvidenceUrl",
+                        "type": "string"
+                      },
+                      {
+                        "name": "AssetName",
+                        "type": "string"
+                      },
+                      {
+                        "name": "AssetKind",
+                        "type": "string"
+                      },
+                      {
+                        "name": "Sanctioned",
+                        "type": "boolean"
+                      },
+                      {
+                        "name": "EndpointCount",
+                        "type": "int"
+                      },
+                      {
+                        "name": "Discovered",
+                        "type": "int"
+                      },
+                      {
+                        "name": "Tested",
+                        "type": "int"
+                      },
+                      {
+                        "name": "RawPayload",
+                        "type": "dynamic"
+                      }
+                    ]
+                  }
+                },
+                "destinations": {
+                  "logAnalytics": [
+                    {
+                      "workspaceResourceId": "[parameters('workspaceId')]",
+                      "name": "la-destination"
+                    }
+                  ]
+                },
+                "dataFlows": [
+                  {
+                    "streams": [
+                      "Custom-AISecurityEvents_CL"
+                    ],
+                    "destinations": [
+                      "la-destination"
+                    ],
+                    "transformKql": "source",
+                    "outputStream": "Custom-AISecurityEvents_CL"
+                  }
+                ]
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Insights/dataCollectionEndpoints', variables('dceName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "dceEndpoint": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Insights/dataCollectionEndpoints', variables('dceName')), '2022-06-01').logsIngestion.endpoint]"
+            },
+            "dcrImmutableId": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', variables('dcrName')), '2022-06-01').immutableId]"
+            },
+            "dcrResourceId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Insights/dataCollectionRules', variables('dcrName'))]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'log-analytics')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "key-vault",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "workspaceName": {
+            "value": "[parameters('workspaceName')]"
+          },
+          "webhookSecret": {
+            "value": "[parameters('webhookSecret')]"
+          },
+          "hbscanWebhookSecret": {
+            "value": "[parameters('hbscanWebhookSecret')]"
+          },
+          "humanboundApiKey": {
+            "value": "[parameters('humanboundApiKey')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "15063549646202516769"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "workspaceName": {
+              "type": "string"
+            },
+            "webhookSecret": {
+              "type": "securestring"
+            },
+            "hbscanWebhookSecret": {
+              "type": "securestring"
+            },
+            "humanboundApiKey": {
+              "type": "securestring"
+            }
+          },
+          "variables": {
+            "vaultName": "[take(format('kvhb{0}', uniqueString(resourceGroup().id, parameters('workspaceName'))), 24)]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.KeyVault/vaults",
+              "apiVersion": "2023-07-01",
+              "name": "[variables('vaultName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "sku": {
+                  "family": "A",
+                  "name": "standard"
+                },
+                "tenantId": "[tenant().tenantId]",
+                "enableRbacAuthorization": true,
+                "enableSoftDelete": true,
+                "softDeleteRetentionInDays": 7,
+                "publicNetworkAccess": "Enabled"
+              }
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', variables('vaultName'), 'webhook-secret')]",
+              "properties": {
+                "value": "[parameters('webhookSecret')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('vaultName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', variables('vaultName'), 'hbscan-webhook-secret')]",
+              "properties": {
+                "value": "[parameters('hbscanWebhookSecret')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('vaultName'))]"
+              ]
+            },
+            {
+              "condition": "[not(empty(parameters('humanboundApiKey')))]",
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', variables('vaultName'), 'humanbound-api-key')]",
+              "properties": {
+                "value": "[parameters('humanboundApiKey')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('vaultName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "vaultName": {
+              "type": "string",
+              "value": "[variables('vaultName')]"
+            },
+            "vaultId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.KeyVault/vaults', variables('vaultName'))]"
+            },
+            "webhookSecretUri": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('vaultName'), 'webhook-secret'), '2023-07-01').secretUri]"
+            },
+            "hbscanSecretUri": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('vaultName'), 'hbscan-webhook-secret'), '2023-07-01').secretUri]"
+            },
+            "apiKeySecretName": {
+              "type": "string",
+              "value": "humanbound-api-key"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "sentinel",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "workspaceName": {
+            "value": "[parameters('workspaceName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "5644253853812173190"
+            }
+          },
+          "parameters": {
+            "workspaceName": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.OperationsManagement/solutions",
+              "apiVersion": "2015-11-01-preview",
+              "name": "[format('SecurityInsights({0})', parameters('workspaceName'))]",
+              "location": "[parameters('location')]",
+              "plan": {
+                "name": "[format('SecurityInsights({0})', parameters('workspaceName'))]",
+                "publisher": "Microsoft",
+                "product": "OMSGallery/SecurityInsights",
+                "promotionCode": ""
+              },
+              "properties": {
+                "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]"
+              }
+            },
+            {
+              "type": "Microsoft.SecurityInsights/onboardingStates",
+              "apiVersion": "2024-03-01",
+              "scope": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "default",
+              "properties": {},
+              "dependsOn": [
+                "[resourceId('Microsoft.OperationsManagement/solutions', format('SecurityInsights({0})', parameters('workspaceName')))]"
+              ]
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'log-analytics')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "sentinel-content",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "workspaceName": {
+            "value": "[parameters('workspaceName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "7751218534950145201"
+            }
+          },
+          "parameters": {
+            "workspaceName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Log Analytics workspace (must already exist)"
+              }
+            },
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region"
+              }
+            }
+          },
+          "variables": {
+            "$fxv#0": {
+              "kind": "Scheduled",
+              "properties": {
+                "displayName": "Humanbound: Critical AI Security Finding",
+                "description": "Triggers when a critical-severity finding is discovered by Humanbound AI security testing. Critical findings indicate exploitable vulnerabilities that require immediate attention.",
+                "severity": "High",
+                "enabled": true,
+                "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType == 'finding.created'\n| where Severity == 'critical'\n| project TimeGenerated, Title, Description, ProjectId, AgentResourceId, Account, Host, OwaspId, OwaspCategory, AtlasTechnique, NistFunction, EuAiActTier, Category, FindingId, EvidenceUrl, RawPayload",
+                "queryFrequency": "PT5M",
+                "queryPeriod": "PT5M",
+                "triggerOperator": "GreaterThan",
+                "triggerThreshold": 0,
+                "suppressionDuration": "PT1H",
+                "suppressionEnabled": false,
+                "tactics": [
+                  "InitialAccess",
+                  "Execution"
+                ],
+                "techniques": [],
+                "alertRuleTemplateName": null,
+                "incidentConfiguration": {
+                  "createIncident": true,
+                  "groupingConfiguration": {
+                    "enabled": true,
+                    "reopenClosedIncident": false,
+                    "lookbackDuration": "PT5H",
+                    "matchingMethod": "Selected",
+                    "groupByEntities": [],
+                    "groupByAlertDetails": [],
+                    "groupByCustomDetails": [
+                      "ProjectId",
+                      "OwaspId"
+                    ]
+                  }
+                },
+                "eventGroupingSettings": {
+                  "aggregationKind": "AlertPerResult"
+                },
+                "customDetails": {
+                  "ProjectId": "ProjectId",
+                  "OwaspId": "OwaspId",
+                  "OwaspCategory": "OwaspCategory",
+                  "AtlasTechnique": "AtlasTechnique",
+                  "EuAiActTier": "EuAiActTier",
+                  "FindingId": "FindingId",
+                  "Category": "Category",
+                  "EvidenceUrl": "EvidenceUrl"
+                },
+                "entityMappings": [
+                  {
+                    "entityType": "AzureResource",
+                    "fieldMappings": [
+                      {
+                        "identifier": "ResourceId",
+                        "columnName": "AgentResourceId"
+                      }
+                    ]
+                  },
+                  {
+                    "entityType": "Account",
+                    "fieldMappings": [
+                      {
+                        "identifier": "Name",
+                        "columnName": "Account"
+                      }
+                    ]
+                  },
+                  {
+                    "entityType": "Host",
+                    "fieldMappings": [
+                      {
+                        "identifier": "HostName",
+                        "columnName": "Host"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "$fxv#1": {
+              "kind": "Scheduled",
+              "properties": {
+                "displayName": "Humanbound: Finding Regressed",
+                "description": "Triggers when a previously fixed security finding reappears. Regressions indicate that a remediation was incomplete or reverted, and the vulnerability is exploitable again.",
+                "severity": "High",
+                "enabled": true,
+                "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType == 'finding.regressed'\n| project TimeGenerated, Title, Description, ProjectId, AgentResourceId, Account, Host, OwaspId, OwaspCategory, AtlasTechnique, Category, FindingId, OccurrenceCount, EvidenceUrl, RawPayload",
+                "queryFrequency": "PT15M",
+                "queryPeriod": "PT15M",
+                "triggerOperator": "GreaterThan",
+                "triggerThreshold": 0,
+                "suppressionDuration": "PT2H",
+                "suppressionEnabled": false,
+                "tactics": [
+                  "InitialAccess",
+                  "Persistence"
+                ],
+                "techniques": [],
+                "alertRuleTemplateName": null,
+                "incidentConfiguration": {
+                  "createIncident": true,
+                  "groupingConfiguration": {
+                    "enabled": true,
+                    "reopenClosedIncident": true,
+                    "lookbackDuration": "PT24H",
+                    "matchingMethod": "Selected",
+                    "groupByEntities": [],
+                    "groupByAlertDetails": [],
+                    "groupByCustomDetails": [
+                      "ProjectId",
+                      "FindingId"
+                    ]
+                  }
+                },
+                "eventGroupingSettings": {
+                  "aggregationKind": "AlertPerResult"
+                },
+                "customDetails": {
+                  "ProjectId": "ProjectId",
+                  "OwaspId": "OwaspId",
+                  "OwaspCategory": "OwaspCategory",
+                  "AtlasTechnique": "AtlasTechnique",
+                  "FindingId": "FindingId",
+                  "OccurrenceCount": "OccurrenceCount",
+                  "EvidenceUrl": "EvidenceUrl"
+                },
+                "entityMappings": [
+                  {
+                    "entityType": "AzureResource",
+                    "fieldMappings": [
+                      {
+                        "identifier": "ResourceId",
+                        "columnName": "AgentResourceId"
+                      }
+                    ]
+                  },
+                  {
+                    "entityType": "Account",
+                    "fieldMappings": [
+                      {
+                        "identifier": "Name",
+                        "columnName": "Account"
+                      }
+                    ]
+                  },
+                  {
+                    "entityType": "Host",
+                    "fieldMappings": [
+                      {
+                        "identifier": "HostName",
+                        "columnName": "Host"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "$fxv#10": "// Name: Time to Remediation Estimation\n// Description: Estimates remediation velocity by measuring the gap between finding creation and subsequent posture improvements.\n// Tactics: None\n\nlet findings_per_day = AISecurityEvents_CL\n| where EventType startswith \"finding.\"\n| summarize NewFindings=count() by ProjectId, Day=bin(TimeGenerated, 1d);\nlet posture_per_day = AISecurityEvents_CL\n| where EventType == \"posture.grade_changed\"\n| project ProjectId, Day=bin(TimeGenerated, 1d), PostureScore, NewGrade;\nfindings_per_day\n| join kind=leftouter posture_per_day on ProjectId, Day\n| summarize\n    TotalFindings = sum(NewFindings),\n    PostureReadings = count(),\n    AvgPosture = round(avg(PostureScore), 1),\n    BestGrade = min(NewGrade),\n    WorstGrade = max(NewGrade)\n    by ProjectId\n| extend RemediationVelocity = case(\n    AvgPosture > 75, \"Fast\",\n    AvgPosture > 50, \"Moderate\",\n    \"Slow\"\n)\n| order by AvgPosture desc\n",
+            "$fxv#11": "// Name: Shadow-AI Inventory — Unsanctioned AI by Endpoint Exposure\n// Description: Lists unsanctioned (shadow) AI services discovered by hb-scan, ranked by how many endpoints they touch. The blind-spot inventory Defender for Cloud AI-SPM does not see.\n// Tactics: Discovery\n\nAISecurityEvents_CL\n| where EventType == \"shadowai.found\"\n| where Source == \"hbscan\"\n| where Sanctioned == false\n| summarize\n    Endpoints = max(EndpointCount),\n    Hosts = dcount(Host),\n    LastSeen = max(TimeGenerated),\n    AssetKind = any(AssetKind)\n    by AssetName\n| order by Endpoints desc, Hosts desc\n",
+            "$fxv#12": "// Name: Framework Coverage — OWASP / ATLAS / NIST / EU AI Act\n// Description: Summarises open findings by the frameworks derived at ingest, so a CISO can report OWASP LLM Top 10, MITRE ATLAS, NIST AI RMF and EU AI Act coverage from one query.\n// Tactics: None\n\nAISecurityEvents_CL\n| where EventType startswith \"finding.\"\n| where isnotempty(OwaspId)\n| summarize\n    Findings = count(),\n    Critical = countif(Severity == \"critical\"),\n    High = countif(Severity == \"high\"),\n    Projects = dcount(ProjectId),\n    AtlasTechniques = make_set(AtlasTechnique, 20),\n    NistFunction = any(NistFunction),\n    EuAiActTier = any(EuAiActTier)\n    by OwaspId, OwaspCategory\n| order by Critical desc, Findings desc\n",
+            "$fxv#2": {
+              "kind": "Scheduled",
+              "properties": {
+                "displayName": "Humanbound: Posture Grade Degradation",
+                "description": "Triggers when an AI agent's security posture grade drops (e.g., B to D). Grade degradation indicates worsening security and may signal a deployment change or new attack surface.",
+                "severity": "Medium",
+                "enabled": true,
+                "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType == 'posture.grade_changed'\n| where Severity == 'high'\n| project TimeGenerated, Title, Description, ProjectId, AgentResourceId, Account, Host, OldGrade, NewGrade, PostureScore, RawPayload",
+                "queryFrequency": "PT1H",
+                "queryPeriod": "PT1H",
+                "triggerOperator": "GreaterThan",
+                "triggerThreshold": 0,
+                "suppressionDuration": "PT6H",
+                "suppressionEnabled": false,
+                "tactics": [
+                  "Impact"
+                ],
+                "techniques": [],
+                "alertRuleTemplateName": null,
+                "incidentConfiguration": {
+                  "createIncident": true,
+                  "groupingConfiguration": {
+                    "enabled": true,
+                    "reopenClosedIncident": false,
+                    "lookbackDuration": "PT24H",
+                    "matchingMethod": "Selected",
+                    "groupByEntities": [],
+                    "groupByAlertDetails": [],
+                    "groupByCustomDetails": [
+                      "ProjectId"
+                    ]
+                  }
+                },
+                "eventGroupingSettings": {
+                  "aggregationKind": "AlertPerResult"
+                },
+                "customDetails": {
+                  "ProjectId": "ProjectId",
+                  "OldGrade": "OldGrade",
+                  "NewGrade": "NewGrade",
+                  "PostureScore": "PostureScore"
+                },
+                "entityMappings": [
+                  {
+                    "entityType": "AzureResource",
+                    "fieldMappings": [
+                      {
+                        "identifier": "ResourceId",
+                        "columnName": "AgentResourceId"
+                      }
+                    ]
+                  },
+                  {
+                    "entityType": "Account",
+                    "fieldMappings": [
+                      {
+                        "identifier": "Name",
+                        "columnName": "Account"
+                      }
+                    ]
+                  },
+                  {
+                    "entityType": "Host",
+                    "fieldMappings": [
+                      {
+                        "identifier": "HostName",
+                        "columnName": "Host"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "$fxv#3": {
+              "kind": "Scheduled",
+              "properties": {
+                "displayName": "Humanbound: Behavioral Drift Detected",
+                "description": "Triggers when statistical behavioral drift is detected in an AI agent's responses. Drift may indicate model updates, prompt changes, or adversarial influence on the agent's behavior.",
+                "severity": "Medium",
+                "enabled": true,
+                "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType == 'drift.detected'\n| project TimeGenerated, Title, Description, ProjectId, AgentResourceId, Account, Host, DriftMagnitude, RawPayload",
+                "queryFrequency": "PT1H",
+                "queryPeriod": "PT1H",
+                "triggerOperator": "GreaterThan",
+                "triggerThreshold": 0,
+                "suppressionDuration": "PT6H",
+                "suppressionEnabled": false,
+                "tactics": [
+                  "DefenseEvasion"
+                ],
+                "techniques": [],
+                "alertRuleTemplateName": null,
+                "incidentConfiguration": {
+                  "createIncident": true,
+                  "groupingConfiguration": {
+                    "enabled": true,
+                    "reopenClosedIncident": false,
+                    "lookbackDuration": "PT24H",
+                    "matchingMethod": "Selected",
+                    "groupByEntities": [],
+                    "groupByAlertDetails": [],
+                    "groupByCustomDetails": [
+                      "ProjectId"
+                    ]
+                  }
+                },
+                "eventGroupingSettings": {
+                  "aggregationKind": "AlertPerResult"
+                },
+                "customDetails": {
+                  "ProjectId": "ProjectId",
+                  "DriftMagnitude": "DriftMagnitude"
+                },
+                "entityMappings": [
+                  {
+                    "entityType": "AzureResource",
+                    "fieldMappings": [
+                      {
+                        "identifier": "ResourceId",
+                        "columnName": "AgentResourceId"
+                      }
+                    ]
+                  },
+                  {
+                    "entityType": "Account",
+                    "fieldMappings": [
+                      {
+                        "identifier": "Name",
+                        "columnName": "Account"
+                      }
+                    ]
+                  },
+                  {
+                    "entityType": "Host",
+                    "fieldMappings": [
+                      {
+                        "identifier": "HostName",
+                        "columnName": "Host"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "$fxv#4": {
+              "kind": "Scheduled",
+              "properties": {
+                "displayName": "Humanbound: New Shadow-AI Service Discovered",
+                "description": "Triggers when hb-scan discovers a new unsanctioned (shadow) AI service on an endpoint. Shadow AI is unmanaged attack surface Defender for Cloud AI-SPM does not inventory — unsanctioned assistants, local models, or unlisted MCP servers reaching company data.",
+                "severity": "Medium",
+                "enabled": true,
+                "query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType == 'shadowai.found'\n| where Source == 'hbscan'\n| where Sanctioned == false\n| project TimeGenerated, Title, Description, AssetName, AssetKind, EndpointCount, Account, Host, OrganisationId, RawPayload",
+                "queryFrequency": "PT1H",
+                "queryPeriod": "PT1H",
+                "triggerOperator": "GreaterThan",
+                "triggerThreshold": 0,
+                "suppressionDuration": "PT6H",
+                "suppressionEnabled": false,
+                "tactics": [
+                  "Discovery",
+                  "InitialAccess"
+                ],
+                "techniques": [],
+                "alertRuleTemplateName": null,
+                "incidentConfiguration": {
+                  "createIncident": true,
+                  "groupingConfiguration": {
+                    "enabled": true,
+                    "reopenClosedIncident": false,
+                    "lookbackDuration": "PT24H",
+                    "matchingMethod": "Selected",
+                    "groupByEntities": [],
+                    "groupByAlertDetails": [],
+                    "groupByCustomDetails": [
+                      "AssetName"
+                    ]
+                  }
+                },
+                "eventGroupingSettings": {
+                  "aggregationKind": "AlertPerResult"
+                },
+                "customDetails": {
+                  "AssetName": "AssetName",
+                  "AssetKind": "AssetKind",
+                  "EndpointCount": "EndpointCount"
+                },
+                "entityMappings": [
+                  {
+                    "entityType": "Host",
+                    "fieldMappings": [
+                      {
+                        "identifier": "HostName",
+                        "columnName": "Host"
+                      }
+                    ]
+                  },
+                  {
+                    "entityType": "Account",
+                    "fieldMappings": [
+                      {
+                        "identifier": "Name",
+                        "columnName": "Account"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "$fxv#5": "// Name: Top OWASP Categories by Failure Count\n// Description: Identifies which OWASP LLM Top 10 categories have the most findings, helping prioritize remediation efforts.\n// Tactics: InitialAccess, Execution\n\nAISecurityEvents_CL\n| where EventType startswith \"finding.\"\n| where isnotempty(OwaspCategory)\n| summarize\n    TotalFindings = count(),\n    Critical = countif(Severity == \"critical\"),\n    High = countif(Severity == \"high\"),\n    Regressions = countif(EventType == \"finding.regressed\"),\n    Projects = dcount(ProjectId)\n    by OwaspCategory\n| extend RiskScore = (Critical * 4) + (High * 3) + (Regressions * 5)\n| order by RiskScore desc\n| take 10\n",
+            "$fxv#6": "// Name: Regression Patterns — Findings That Keep Coming Back\n// Description: Identifies findings that have regressed multiple times, indicating systemic remediation failures.\n// Tactics: Persistence\n\nAISecurityEvents_CL\n| where EventType == \"finding.regressed\"\n| summarize\n    RegressionCount = count(),\n    MaxOccurrences = max(OccurrenceCount),\n    FirstSeen = min(TimeGenerated),\n    LastSeen = max(TimeGenerated),\n    DaySpan = datetime_diff(\"day\", max(TimeGenerated), min(TimeGenerated))\n    by Title, OwaspCategory, ProjectId\n| where RegressionCount > 1 or MaxOccurrences > 3\n| extend RecurrenceRate = round(toreal(RegressionCount) / max_of(DaySpan, 1), 2)\n| order by RegressionCount desc, MaxOccurrences desc\n",
+            "$fxv#7": "// Name: Posture Degradation Trends\n// Description: Tracks projects with declining security posture scores over time, identifying agents that need attention.\n// Tactics: Impact\n\nAISecurityEvents_CL\n| where EventType == \"posture.grade_changed\"\n| project TimeGenerated, ProjectId, OldGrade, NewGrade, PostureScore\n| order by TimeGenerated asc\n| serialize\n| extend PreviousScore = prev(PostureScore, 1)\n| where isnotnull(PreviousScore) and PostureScore < PreviousScore\n| extend ScoreDrop = round(PreviousScore - PostureScore, 1)\n| project TimeGenerated, ProjectId, OldGrade, NewGrade, PostureScore, ScoreDrop\n| order by ScoreDrop desc\n",
+            "$fxv#8": "// Name: Drift Events Timeline\n// Description: Visualizes behavioral drift events across all projects, correlating with ASCAM phase changes and campaigns.\n// Tactics: DefenseEvasion\n\nlet drift_events = AISecurityEvents_CL\n| where EventType == \"drift.detected\"\n| project TimeGenerated, ProjectId, DriftMagnitude, Type=\"Drift\";\nlet phase_changes = AISecurityEvents_CL\n| where EventType == \"ascam.phase_changed\"\n| project TimeGenerated, ProjectId, DriftMagnitude=0.0, Type=strcat(\"Phase: \", NewPhase);\nlet campaigns = AISecurityEvents_CL\n| where EventType == \"campaign.completed\"\n| project TimeGenerated, ProjectId, DriftMagnitude=0.0, Type=strcat(\"Campaign: \", CampaignPhase);\nunion drift_events, phase_changes, campaigns\n| order by TimeGenerated asc\n| project TimeGenerated, ProjectId, Type, DriftMagnitude\n",
+            "$fxv#9": "// Name: Campaign Effectiveness — Posture ROI\n// Description: Measures the posture score improvement per campaign phase, showing which ASCAM phases deliver the most security value.\n// Tactics: None\n\nAISecurityEvents_CL\n| where EventType == \"campaign.completed\"\n| extend Delta = AfterScore - BeforeScore\n| summarize\n    CampaignCount = count(),\n    AvgImprovement = round(avg(Delta), 1),\n    MaxImprovement = round(max(Delta), 1),\n    TotalImprovement = round(sum(Delta), 1),\n    AvgBeforeScore = round(avg(BeforeScore), 1),\n    AvgAfterScore = round(avg(AfterScore), 1)\n    by CampaignPhase\n| extend EfficiencyRating = case(\n    AvgImprovement > 10, \"High\",\n    AvgImprovement > 5, \"Medium\",\n    AvgImprovement > 0, \"Low\",\n    \"Negative\"\n)\n| order by AvgImprovement desc\n",
+            "rawWorkbook": "{\n  \"version\": \"Notebook/1.0\",\n  \"items\": [\n    {\n      \"type\": 9,\n      \"content\": {\n        \"version\": \"KqlParameterItem/1.0\",\n        \"parameters\": [\n          {\n            \"id\": \"workspace-param\",\n            \"version\": \"KqlParameterItem/1.0\",\n            \"name\": \"Workspace\",\n            \"type\": 5,\n            \"isRequired\": true,\n            \"isHiddenWhenLocked\": true,\n            \"typeSettings\": {\n              \"resourceTypeFilter\": {\n                \"microsoft.operationalinsights/workspaces\": true\n              },\n              \"additionalResourceOptions\": [\n                \"value::1\"\n              ]\n            },\n            \"value\": \"value::1\"\n          },\n          {\n            \"id\": \"time-range\",\n            \"version\": \"KqlParameterItem/1.0\",\n            \"name\": \"TimeRange\",\n            \"type\": 4,\n            \"isRequired\": true,\n            \"typeSettings\": {\n              \"selectableValues\": [\n                {\n                  \"durationMs\": 3600000\n                },\n                {\n                  \"durationMs\": 14400000\n                },\n                {\n                  \"durationMs\": 86400000\n                },\n                {\n                  \"durationMs\": 604800000\n                },\n                {\n                  \"durationMs\": 2592000000\n                },\n                {\n                  \"durationMs\": 7776000000\n                }\n              ],\n              \"allowCustom\": true\n            },\n            \"value\": {\n              \"durationMs\": 7776000000\n            }\n          },\n          {\n            \"id\": \"project-filter\",\n            \"version\": \"KqlParameterItem/1.0\",\n            \"name\": \"ProjectId\",\n            \"type\": 2,\n            \"isRequired\": false,\n            \"multiSelect\": true,\n            \"quote\": \"'\",\n            \"delimiter\": \",\",\n            \"query\": \"union isfuzzy=true AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| distinct ProjectId\\n| where isnotempty(ProjectId)\\n| order by ProjectId asc\",\n            \"crossComponentResources\": [\n              \"{Workspace}\"\n            ],\n            \"typeSettings\": {\n              \"additionalResourceOptions\": [\n                \"value::all\"\n              ],\n              \"selectAllValue\": \"*\",\n              \"showDefault\": false\n            },\n            \"value\": [\n              \"value::all\"\n            ],\n            \"queryType\": 0,\n            \"resourceType\": \"microsoft.operationalinsights/workspaces\"\n          }\n        ],\n        \"style\": \"pills\",\n        \"queryType\": 0,\n        \"resourceType\": \"microsoft.operationalinsights/workspaces\"\n      },\n      \"name\": \"parameters\"\n    },\n    {\n      \"type\": 1,\n      \"content\": {\n        \"json\": \"<div style=\\\"border-left:4px solid #FD9506;padding:6px 14px;background:#1E2323;color:#fff;border-radius:6px\\\"><span style=\\\"font-size:18px;font-weight:600\\\">Humanbound</span> <span style=\\\"color:#FD9506;font-weight:600\\\">AI Security</span> <span style=\\\"color:#cfc9bd\\\">&mdash; CISO dashboard</span><br/><span style=\\\"color:#9aa09f;font-size:12px\\\">We test what Defender defends, and see what it can't &middot; table <code>AISecurityEvents_CL</code></span></div>\"\n      },\n      \"name\": \"header\"\n    },\n    {\n      \"type\": 11,\n      \"content\": {\n        \"version\": \"LinkItem/1.0\",\n        \"style\": \"tabs\",\n        \"links\": [\n          {\n            \"id\": \"t-exec\",\n            \"linkTarget\": \"parameter\",\n            \"linkLabel\": \"Executive\",\n            \"subTarget\": \"exec\",\n            \"style\": \"link\",\n            \"parameterName\": \"tab\",\n            \"value\": \"exec\"\n          },\n          {\n            \"id\": \"t-estate\",\n            \"linkTarget\": \"parameter\",\n            \"linkLabel\": \"AI Estate\",\n            \"subTarget\": \"estate\",\n            \"style\": \"link\",\n            \"parameterName\": \"tab\",\n            \"value\": \"estate\"\n          },\n          {\n            \"id\": \"t-find\",\n            \"linkTarget\": \"parameter\",\n            \"linkLabel\": \"Findings\",\n            \"subTarget\": \"find\",\n            \"style\": \"link\",\n            \"parameterName\": \"tab\",\n            \"value\": \"find\"\n          },\n          {\n            \"id\": \"t-fw\",\n            \"linkTarget\": \"parameter\",\n            \"linkLabel\": \"Framework\",\n            \"subTarget\": \"fw\",\n            \"style\": \"link\",\n            \"parameterName\": \"tab\",\n            \"value\": \"fw\"\n          },\n          {\n            \"id\": \"t-inc\",\n            \"linkTarget\": \"parameter\",\n            \"linkLabel\": \"Incidents\",\n            \"subTarget\": \"inc\",\n            \"style\": \"link\",\n            \"parameterName\": \"tab\",\n            \"value\": \"inc\"\n          }\n        ]\n      },\n      \"name\": \"tabs\"\n    },\n    {\n      \"type\": 12,\n      \"content\": {\n        \"version\": \"NotebookGroup/1.0\",\n        \"groupType\": \"editable\",\n        \"items\": [\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| summarize\\n    ActiveProjects = dcountif(ProjectId, isnotempty(ProjectId)),\\n    OpenFindings = countif(EventType == 'finding.created'),\\n    Critical = countif(EventType == 'finding.created' and Severity == 'critical'),\\n    Regressions = countif(EventType == 'finding.regressed')\",\n              \"size\": 0,\n              \"title\": \"Posture & activity\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"tiles\",\n              \"gridSettings\": {},\n              \"tileSettings\": {\n                \"showBorder\": false\n              }\n            },\n            \"name\": \"exec-kpi\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType == 'posture.grade_changed'\\n| summarize arg_max(TimeGenerated, NewGrade, PostureScore) by ProjectId\\n| summarize AvgScore = round(avg(PostureScore), 1), LowestGrade = max(NewGrade)\",\n              \"size\": 0,\n              \"title\": \"Latest posture grade\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"tiles\",\n              \"gridSettings\": {},\n              \"tileSettings\": {\n                \"showBorder\": false\n              }\n            },\n            \"name\": \"exec-posture\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType == 'posture.grade_changed'\\n| summarize AvgScore = avg(PostureScore) by bin(TimeGenerated, 1d)\\n| order by TimeGenerated asc\",\n              \"size\": 0,\n              \"title\": \"Posture score trend\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"timechart\"\n            },\n            \"name\": \"exec-trend\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| summarize Events = count() by EventType\\n| order by Events desc\",\n              \"size\": 0,\n              \"title\": \"Event volume by type\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"barchart\"\n            },\n            \"name\": \"exec-volume\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType in ('finding.regressed', 'drift.detected')\\n| project TimeGenerated, EventType, Severity, Title, ProjectId, OccurrenceCount, DriftMagnitude\\n| order by TimeGenerated desc\\n| take 20\",\n              \"size\": 0,\n              \"title\": \"Regression & drift \\u2014 our wedge\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"table\"\n            },\n            \"name\": \"exec-regression\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType == 'finding.created' and Severity == 'critical'\\n| project TimeGenerated, Title, ProjectId, OwaspId, Category, EvidenceUrl\\n| order by TimeGenerated desc\\n| take 20\",\n              \"size\": 0,\n              \"title\": \"Action required \\u2014 open critical findings\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"table\"\n            },\n            \"name\": \"exec-action\"\n          }\n        ]\n      },\n      \"conditionalVisibilities\": [\n        {\n          \"parameterName\": \"tab\",\n          \"comparison\": \"isEqualTo\",\n          \"value\": \"exec\"\n        }\n      ],\n      \"name\": \"g-exec\"\n    },\n    {\n      \"type\": 12,\n      \"content\": {\n        \"version\": \"NotebookGroup/1.0\",\n        \"groupType\": \"editable\",\n        \"items\": [\n          {\n            \"type\": 1,\n            \"content\": {\n              \"json\": \"The AI estate in one view: agents you build and test, plus AI your people run on their endpoints. This is what Defender for Cloud AI-SPM does not see.\",\n              \"style\": \"info\"\n            },\n            \"name\": \"estate-lede\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| summarize\\n    Discovered = max(Discovered),\\n    Tested = max(Tested),\\n    Unsanctioned = dcountif(AssetName, EventType == 'shadowai.found' and Sanctioned == false)\\n| extend BlindSpots = Discovered - Tested\",\n              \"size\": 0,\n              \"title\": \"Estate coverage\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"tiles\",\n              \"gridSettings\": {},\n              \"tileSettings\": {\n                \"showBorder\": false\n              }\n            },\n            \"name\": \"estate-kpi\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType == 'shadowai.found'\\n| summarize Assets = dcount(AssetName) by Status = iff(Sanctioned, 'Sanctioned', 'Unsanctioned')\",\n              \"size\": 0,\n              \"title\": \"Sanctioned vs shadow AI\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"piechart\"\n            },\n            \"name\": \"estate-sanctioned\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType == 'shadowai.found' and Sanctioned == false\\n| summarize Endpoints = max(EndpointCount), Hosts = dcount(Host), LastSeen = max(TimeGenerated), Kind = any(AssetKind) by AssetName\\n| order by Endpoints desc\",\n              \"size\": 0,\n              \"title\": \"Unmonitored \\u2014 shadow AI by endpoint exposure\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"table\"\n            },\n            \"name\": \"estate-unmonitored\"\n          }\n        ]\n      },\n      \"conditionalVisibilities\": [\n        {\n          \"parameterName\": \"tab\",\n          \"comparison\": \"isEqualTo\",\n          \"value\": \"estate\"\n        }\n      ],\n      \"name\": \"g-estate\"\n    },\n    {\n      \"type\": 12,\n      \"content\": {\n        \"version\": \"NotebookGroup/1.0\",\n        \"groupType\": \"editable\",\n        \"items\": [\n          {\n            \"type\": 1,\n            \"content\": {\n              \"json\": \"Findings replicated from Humanbound with framework tags derived at ingest. Evidence shows a summary + deep link; full transcript when the evidence tier allows.\",\n              \"style\": \"info\"\n            },\n            \"name\": \"find-lede\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType startswith 'finding.'\\n| summarize Findings = count() by Severity\\n| order by Findings desc\",\n              \"size\": 0,\n              \"title\": \"Findings by severity\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"tiles\",\n              \"gridSettings\": {},\n              \"tileSettings\": {\n                \"showBorder\": false\n              }\n            },\n            \"name\": \"find-sev\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType startswith 'finding.'\\n| summarize arg_max(TimeGenerated, Severity, Title, Category, OwaspId, AtlasTechnique, FindingStatus, ProjectId, OccurrenceCount, EvidenceUrl) by FindingId\\n| project TimeGenerated, Severity, Title, Category, OwaspId, AtlasTechnique, FindingStatus, ProjectId, OccurrenceCount, EvidenceUrl\\n| order by TimeGenerated desc\",\n              \"size\": 0,\n              \"title\": \"Findings\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"table\"\n            },\n            \"name\": \"find-grid\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType startswith 'finding.' and Severity == 'critical'\\n| project TimeGenerated, Title, ProjectId, EvidenceSummary, EvidenceUrl, EvidenceFull\\n| order by TimeGenerated desc\\n| take 25\",\n              \"size\": 0,\n              \"title\": \"Evidence \\u2014 critical findings\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"table\"\n            },\n            \"name\": \"find-evidence\"\n          }\n        ]\n      },\n      \"conditionalVisibilities\": [\n        {\n          \"parameterName\": \"tab\",\n          \"comparison\": \"isEqualTo\",\n          \"value\": \"find\"\n        }\n      ],\n      \"name\": \"g-find\"\n    },\n    {\n      \"type\": 12,\n      \"content\": {\n        \"version\": \"NotebookGroup/1.0\",\n        \"groupType\": \"editable\",\n        \"items\": [\n          {\n            \"type\": 1,\n            \"content\": {\n              \"json\": \"Every finding tagged at ingest. OWASP LLM Top 10 (2025) is the primary lens; MITRE ATLAS gives the detection vocabulary; NIST AI RMF and the EU AI Act frame governance.\",\n              \"style\": \"info\"\n            },\n            \"name\": \"fw-lede\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType startswith 'finding.' and isnotempty(OwaspId)\\n| summarize Critical = countif(Severity == 'critical'), High = countif(Severity == 'high'),\\n    Medium = countif(Severity == 'medium'), Low = countif(Severity == 'low')\\n    by OwaspId, OwaspCategory\\n| order by OwaspId asc\",\n              \"size\": 0,\n              \"title\": \"OWASP LLM Top 10 (2025) by severity\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"table\"\n            },\n            \"name\": \"fw-owasp\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType startswith 'finding.' and isnotempty(AtlasTechnique)\\n| summarize Findings = count(), Projects = dcount(ProjectId) by AtlasTechnique\\n| order by Findings desc\",\n              \"size\": 0,\n              \"title\": \"MITRE ATLAS techniques observed\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"barchart\"\n            },\n            \"name\": \"fw-atlas\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"AISecurityEvents_CL\\n| where EventType != 'connector.healthcheck'\\n| where TimeGenerated {TimeRange}\\n| where '*' in~ ({ProjectId}) or ProjectId in~ ({ProjectId})\\n| where EventType startswith 'finding.' and isnotempty(OwaspId)\\n| summarize Findings = count(), Critical = countif(Severity == 'critical') by NistFunction, EuAiActTier\\n| order by Findings desc\",\n              \"size\": 0,\n              \"title\": \"NIST AI RMF & EU AI Act coverage\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"table\"\n            },\n            \"name\": \"fw-gov\"\n          }\n        ]\n      },\n      \"conditionalVisibilities\": [\n        {\n          \"parameterName\": \"tab\",\n          \"comparison\": \"isEqualTo\",\n          \"value\": \"fw\"\n        }\n      ],\n      \"name\": \"g-fw\"\n    },\n    {\n      \"type\": 12,\n      \"content\": {\n        \"version\": \"NotebookGroup/1.0\",\n        \"groupType\": \"editable\",\n        \"items\": [\n          {\n            \"type\": 1,\n            \"content\": {\n              \"json\": \"Humanbound findings become Sentinel incidents via analytic rules, entity-mapped so they correlate with Defender's runtime AI alerts. The retest playbook closes the loop.\",\n              \"style\": \"info\"\n            },\n            \"name\": \"inc-lede\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"SecurityIncident\\n| where TimeGenerated {TimeRange}\\n| where Title has 'Humanbound'\\n| summarize arg_max(TimeGenerated, Status, Severity) by IncidentNumber\\n| summarize Opened = count(), Active = countif(Status != 'Closed'), Closed = countif(Status == 'Closed'), HighSev = countif(Severity in ('High', 'Critical'))\",\n              \"size\": 0,\n              \"title\": \"Incident funnel (Humanbound rules)\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"tiles\",\n              \"gridSettings\": {},\n              \"tileSettings\": {\n                \"showBorder\": false\n              }\n            },\n            \"name\": \"inc-kpi\"\n          },\n          {\n            \"type\": 3,\n            \"content\": {\n              \"version\": \"KqlItem/1.0\",\n              \"query\": \"SecurityIncident\\n| where TimeGenerated {TimeRange}\\n| where Title has 'Humanbound'\\n| summarize arg_max(TimeGenerated, Severity, Status, Title) by IncidentNumber\\n| project TimeGenerated, IncidentNumber, Severity, Status, Title\\n| order by TimeGenerated desc\\n| take 30\",\n              \"size\": 0,\n              \"title\": \"Recent incidents\",\n              \"timeContext\": {\n                \"durationMs\": 0\n              },\n              \"queryType\": 0,\n              \"resourceType\": \"microsoft.operationalinsights/workspaces\",\n              \"crossComponentResources\": [\n                \"{Workspace}\"\n              ],\n              \"visualization\": \"table\"\n            },\n            \"name\": \"inc-recent\"\n          },\n          {\n            \"type\": 1,\n            \"content\": {\n              \"json\": \"<b>Retest playbook (Logic App)</b> \\u2014 the loop no guardrail vendor offers:<br/>1. Sentinel incident raised on a <b>critical finding</b> &rarr; 2. playbook calls <b>Humanbound &middot; retest finding</b> &rarr; 3. Humanbound re-runs the adversarial test &rarr; 4. verdict <b>written back</b> onto the incident &rarr; 5. incident <b>auto-closes</b> if remediation is verified.<br/><span style=\\\"color:#686D6D\\\">Entities mapped per incident: agent/resource &middot; account &middot; host.</span>\"\n            },\n            \"name\": \"inc-playbook\"\n          }\n        ]\n      },\n      \"conditionalVisibilities\": [\n        {\n          \"parameterName\": \"tab\",\n          \"comparison\": \"isEqualTo\",\n          \"value\": \"inc\"\n        }\n      ],\n      \"name\": \"g-inc\"\n    }\n  ],\n  \"fallbackResourceIds\": [],\n  \"$schema\": \"https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json\"\n}\n",
+            "workbookData": "[replace(variables('rawWorkbook'), '\"fallbackResourceIds\": []', format('\"fallbackResourceIds\": [\"{0}\"]', resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))))]",
+            "criticalFindingDef": "[variables('$fxv#0')]",
+            "findingRegressedDef": "[variables('$fxv#1')]",
+            "postureGradeDropDef": "[variables('$fxv#2')]",
+            "driftDetectedDef": "[variables('$fxv#3')]",
+            "newShadowAiDef": "[variables('$fxv#4')]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Insights/workbooks",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(resourceGroup().id, 'humanbound-ciso-dashboard')]",
+              "location": "[parameters('location')]",
+              "kind": "shared",
+              "properties": {
+                "displayName": "Humanbound AI Security — CISO Dashboard",
+                "serializedData": "[variables('workbookData')]",
+                "category": "sentinel",
+                "sourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]"
+              }
+            },
+            {
+              "type": "Microsoft.SecurityInsights/alertRules",
+              "apiVersion": "2023-11-01",
+              "scope": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[guid(resourceGroup().id, 'humanbound-critical-finding')]",
+              "kind": "[variables('criticalFindingDef').kind]",
+              "properties": "[variables('criticalFindingDef').properties]"
+            },
+            {
+              "type": "Microsoft.SecurityInsights/alertRules",
+              "apiVersion": "2023-11-01",
+              "scope": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[guid(resourceGroup().id, 'humanbound-finding-regressed')]",
+              "kind": "[variables('findingRegressedDef').kind]",
+              "properties": "[variables('findingRegressedDef').properties]"
+            },
+            {
+              "type": "Microsoft.SecurityInsights/alertRules",
+              "apiVersion": "2023-11-01",
+              "scope": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[guid(resourceGroup().id, 'humanbound-posture-grade-drop')]",
+              "kind": "[variables('postureGradeDropDef').kind]",
+              "properties": "[variables('postureGradeDropDef').properties]"
+            },
+            {
+              "type": "Microsoft.SecurityInsights/alertRules",
+              "apiVersion": "2023-11-01",
+              "scope": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[guid(resourceGroup().id, 'humanbound-drift-detected')]",
+              "kind": "[variables('driftDetectedDef').kind]",
+              "properties": "[variables('driftDetectedDef').properties]"
+            },
+            {
+              "type": "Microsoft.SecurityInsights/alertRules",
+              "apiVersion": "2023-11-01",
+              "scope": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[guid(resourceGroup().id, 'humanbound-new-shadow-ai-service')]",
+              "kind": "[variables('newShadowAiDef').kind]",
+              "properties": "[variables('newShadowAiDef').properties]"
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+              "apiVersion": "2020-08-01",
+              "name": "[format('{0}/{1}', parameters('workspaceName'), 'Humanbound_top_owasp_categories')]",
+              "properties": {
+                "category": "Hunting Queries",
+                "displayName": "Humanbound: Top OWASP Categories by Failure Count",
+                "query": "[variables('$fxv#5')]",
+                "tags": [
+                  {
+                    "name": "description",
+                    "value": "Identifies which OWASP LLM Top 10 categories have the most findings, helping prioritize remediation efforts."
+                  },
+                  {
+                    "name": "tactics",
+                    "value": "InitialAccess,Execution"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+              "apiVersion": "2020-08-01",
+              "name": "[format('{0}/{1}', parameters('workspaceName'), 'Humanbound_regression_patterns')]",
+              "properties": {
+                "category": "Hunting Queries",
+                "displayName": "Humanbound: Regression Patterns — Findings That Keep Coming Back",
+                "query": "[variables('$fxv#6')]",
+                "tags": [
+                  {
+                    "name": "description",
+                    "value": "Identifies findings that have regressed multiple times, indicating systemic remediation failures."
+                  },
+                  {
+                    "name": "tactics",
+                    "value": "Persistence"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+              "apiVersion": "2020-08-01",
+              "name": "[format('{0}/{1}', parameters('workspaceName'), 'Humanbound_posture_degradation')]",
+              "properties": {
+                "category": "Hunting Queries",
+                "displayName": "Humanbound: Posture Degradation Trends",
+                "query": "[variables('$fxv#7')]",
+                "tags": [
+                  {
+                    "name": "description",
+                    "value": "Tracks projects with declining security posture scores over time, identifying agents that need attention."
+                  },
+                  {
+                    "name": "tactics",
+                    "value": "Impact"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+              "apiVersion": "2020-08-01",
+              "name": "[format('{0}/{1}', parameters('workspaceName'), 'Humanbound_drift_timeline')]",
+              "properties": {
+                "category": "Hunting Queries",
+                "displayName": "Humanbound: Drift Events Timeline",
+                "query": "[variables('$fxv#8')]",
+                "tags": [
+                  {
+                    "name": "description",
+                    "value": "Visualizes behavioral drift events across all projects, correlating with ASCAM phase changes and campaigns."
+                  },
+                  {
+                    "name": "tactics",
+                    "value": "DefenseEvasion"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+              "apiVersion": "2020-08-01",
+              "name": "[format('{0}/{1}', parameters('workspaceName'), 'Humanbound_campaign_effectiveness')]",
+              "properties": {
+                "category": "Hunting Queries",
+                "displayName": "Humanbound: Campaign Effectiveness — Posture ROI",
+                "query": "[variables('$fxv#9')]",
+                "tags": [
+                  {
+                    "name": "description",
+                    "value": "Measures the posture score improvement per campaign phase, showing which ASCAM phases deliver the most security value."
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+              "apiVersion": "2020-08-01",
+              "name": "[format('{0}/{1}', parameters('workspaceName'), 'Humanbound_time_to_remediation')]",
+              "properties": {
+                "category": "Hunting Queries",
+                "displayName": "Humanbound: Time to Remediation Estimation",
+                "query": "[variables('$fxv#10')]",
+                "tags": [
+                  {
+                    "name": "description",
+                    "value": "Estimates remediation velocity by measuring the gap between finding creation and subsequent posture improvements."
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+              "apiVersion": "2020-08-01",
+              "name": "[format('{0}/{1}', parameters('workspaceName'), 'Humanbound_shadow_ai_inventory')]",
+              "properties": {
+                "category": "Hunting Queries",
+                "displayName": "Humanbound: Shadow-AI Inventory — Unsanctioned AI by Endpoint Exposure",
+                "query": "[variables('$fxv#11')]",
+                "tags": [
+                  {
+                    "name": "description",
+                    "value": "Lists unsanctioned (shadow) AI services discovered by hb-scan, ranked by endpoint exposure — the blind spots Defender AI-SPM does not inventory."
+                  },
+                  {
+                    "name": "tactics",
+                    "value": "Discovery"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+              "apiVersion": "2020-08-01",
+              "name": "[format('{0}/{1}', parameters('workspaceName'), 'Humanbound_framework_coverage')]",
+              "properties": {
+                "category": "Hunting Queries",
+                "displayName": "Humanbound: Framework Coverage — OWASP / ATLAS / NIST / EU AI Act",
+                "query": "[variables('$fxv#12')]",
+                "tags": [
+                  {
+                    "name": "description",
+                    "value": "Summarises open findings by the frameworks derived at ingest for one-query CISO reporting across OWASP LLM Top 10, MITRE ATLAS, NIST AI RMF and the EU AI Act."
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'sentinel')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "connector-function",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "workspaceName": {
+            "value": "[parameters('workspaceName')]"
+          },
+          "dceEndpoint": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'data-collection'), '2025-04-01').outputs.dceEndpoint.value]"
+          },
+          "dcrImmutableId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'data-collection'), '2025-04-01').outputs.dcrImmutableId.value]"
+          },
+          "dcrResourceId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'data-collection'), '2025-04-01').outputs.dcrResourceId.value]"
+          },
+          "vaultName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'key-vault'), '2025-04-01').outputs.vaultName.value]"
+          },
+          "evidenceIngestion": {
+            "value": "[parameters('evidenceIngestion')]"
+          },
+          "enableHbScanSource": {
+            "value": "[parameters('enableHbScanSource')]"
+          },
+          "humanboundApiBase": {
+            "value": "[parameters('humanboundApiBase')]"
+          },
+          "humanboundAppBase": {
+            "value": "[parameters('humanboundAppBase')]"
+          },
+          "agentResourceMap": {
+            "value": "[parameters('agentResourceMap')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "15922268556865198363"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "workspaceName": {
+              "type": "string"
+            },
+            "dceEndpoint": {
+              "type": "string"
+            },
+            "dcrImmutableId": {
+              "type": "string"
+            },
+            "streamName": {
+              "type": "string",
+              "defaultValue": "Custom-AISecurityEvents_CL"
+            },
+            "dcrResourceId": {
+              "type": "string"
+            },
+            "vaultName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the connector Key Vault holding webhook secrets + API key"
+              }
+            },
+            "evidenceIngestion": {
+              "type": "string",
+              "defaultValue": "critical-only",
+              "metadata": {
+                "description": "Evidence replication tier: summary | critical-only | full"
+              }
+            },
+            "enableHbScanSource": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Enable the hb-scan (shadow-AI) webhook source"
+              }
+            },
+            "humanboundApiBase": {
+              "type": "string",
+              "defaultValue": "https://api.humanbound.ai",
+              "metadata": {
+                "description": "Humanbound API base URL (for registration + retest)"
+              }
+            },
+            "humanboundAppBase": {
+              "type": "string",
+              "defaultValue": "https://app.humanbound.ai",
+              "metadata": {
+                "description": "Humanbound app base URL (for evidence deep links)"
+              }
+            },
+            "agentResourceMap": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional JSON map of projectId -> Azure resourceId for best-effort entity correlation"
+              }
+            }
+          },
+          "variables": {
+            "suffix": "[uniqueString(resourceGroup().id, parameters('workspaceName'))]",
+            "storageAccountName": "[format('sthbconn{0}', variables('suffix'))]",
+            "functionAppName": "[format('func-hb-connector-{0}', variables('suffix'))]",
+            "appServicePlanName": "[format('asp-hb-connector-{0}', variables('suffix'))]",
+            "monitoringMetricsPublisher": "3913510d-42f4-4e42-8a64-420c390055eb",
+            "keyVaultSecretsUser": "4633458b-17de-408a-b874-0445c86b69e6"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Storage/storageAccounts",
+              "apiVersion": "2023-05-01",
+              "name": "[variables('storageAccountName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Standard_LRS"
+              },
+              "kind": "StorageV2",
+              "properties": {
+                "supportsHttpsTrafficOnly": true,
+                "minimumTlsVersion": "TLS1_2"
+              }
+            },
+            {
+              "type": "Microsoft.Web/serverfarms",
+              "apiVersion": "2023-12-01",
+              "name": "[variables('appServicePlanName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Y1",
+                "tier": "Dynamic"
+              },
+              "kind": "linux",
+              "properties": {
+                "reserved": true
+              }
+            },
+            {
+              "type": "Microsoft.Web/sites",
+              "apiVersion": "2023-12-01",
+              "name": "[variables('functionAppName')]",
+              "location": "[parameters('location')]",
+              "kind": "functionapp,linux",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', variables('appServicePlanName'))]",
+                "httpsOnly": true,
+                "siteConfig": {
+                  "linuxFxVersion": "PYTHON|3.11",
+                  "appSettings": [
+                    {
+                      "name": "AzureWebJobsStorage",
+                      "value": "[format('DefaultEndpointsProtocol=https;AccountName={0};EndpointSuffix={1};AccountKey={2}', variables('storageAccountName'), environment().suffixes.storage, listKeys(resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName')), '2023-05-01').keys[0].value)]"
+                    },
+                    {
+                      "name": "FUNCTIONS_EXTENSION_VERSION",
+                      "value": "~4"
+                    },
+                    {
+                      "name": "FUNCTIONS_WORKER_RUNTIME",
+                      "value": "python"
+                    },
+                    {
+                      "name": "AzureWebJobsFeatureFlags",
+                      "value": "EnableWorkerIndexing"
+                    },
+                    {
+                      "name": "SCM_DO_BUILD_DURING_DEPLOYMENT",
+                      "value": "true"
+                    },
+                    {
+                      "name": "DCE_ENDPOINT",
+                      "value": "[parameters('dceEndpoint')]"
+                    },
+                    {
+                      "name": "DCR_IMMUTABLE_ID",
+                      "value": "[parameters('dcrImmutableId')]"
+                    },
+                    {
+                      "name": "STREAM_NAME",
+                      "value": "[parameters('streamName')]"
+                    },
+                    {
+                      "name": "EVIDENCE_TIER",
+                      "value": "[parameters('evidenceIngestion')]"
+                    },
+                    {
+                      "name": "ENABLE_HBSCAN_SOURCE",
+                      "value": "[string(parameters('enableHbScanSource'))]"
+                    },
+                    {
+                      "name": "HUMANBOUND_API_BASE",
+                      "value": "[parameters('humanboundApiBase')]"
+                    },
+                    {
+                      "name": "HUMANBOUND_APP_BASE",
+                      "value": "[parameters('humanboundAppBase')]"
+                    },
+                    {
+                      "name": "AGENT_RESOURCE_MAP",
+                      "value": "[parameters('agentResourceMap')]"
+                    },
+                    {
+                      "name": "WEBHOOK_SECRET",
+                      "value": "[format('@Microsoft.KeyVault(VaultName={0};SecretName=webhook-secret)', parameters('vaultName'))]"
+                    },
+                    {
+                      "name": "HBSCAN_WEBHOOK_SECRET",
+                      "value": "[format('@Microsoft.KeyVault(VaultName={0};SecretName=hbscan-webhook-secret)', parameters('vaultName'))]"
+                    },
+                    {
+                      "name": "HUMANBOUND_API_KEY",
+                      "value": "[format('@Microsoft.KeyVault(VaultName={0};SecretName=humanbound-api-key)', parameters('vaultName'))]"
+                    }
+                  ]
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/serverfarms', variables('appServicePlanName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(parameters('dcrResourceId'), resourceId('Microsoft.Web/sites', variables('functionAppName')), variables('monitoringMetricsPublisher'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisher'))]",
+                "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('functionAppName')), '2023-12-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/sites', variables('functionAppName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('vaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('vaultName')), resourceId('Microsoft.Web/sites', variables('functionAppName')), variables('keyVaultSecretsUser'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUser'))]",
+                "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('functionAppName')), '2023-12-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/sites', variables('functionAppName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "functionAppName": {
+              "type": "string",
+              "value": "[variables('functionAppName')]"
+            },
+            "functionAppUrl": {
+              "type": "string",
+              "value": "[format('https://{0}/api/webhook', reference(resourceId('Microsoft.Web/sites', variables('functionAppName')), '2023-12-01').defaultHostName)]"
+            },
+            "functionAppHbScanUrl": {
+              "type": "string",
+              "value": "[format('https://{0}/api/hbscan', reference(resourceId('Microsoft.Web/sites', variables('functionAppName')), '2023-12-01').defaultHostName)]"
+            },
+            "functionAppPrincipalId": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/sites', variables('functionAppName')), '2023-12-01', 'full').identity.principalId]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'data-collection')]",
+        "[resourceId('Microsoft.Resources/deployments', 'key-vault')]"
+      ]
+    },
+    {
+      "condition": "[parameters('enableRetestPlaybook')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "retest-playbook",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "workspaceName": {
+            "value": "[parameters('workspaceName')]"
+          },
+          "vaultName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'key-vault'), '2025-04-01').outputs.vaultName.value]"
+          },
+          "organisationId": {
+            "value": "[parameters('organisationId')]"
+          },
+          "humanboundApiBase": {
+            "value": "[parameters('humanboundApiBase')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "7831959608108571332"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "workspaceName": {
+              "type": "string"
+            },
+            "vaultName": {
+              "type": "string"
+            },
+            "organisationId": {
+              "type": "string"
+            },
+            "humanboundApiBase": {
+              "type": "string",
+              "defaultValue": "https://api.humanbound.ai"
+            }
+          },
+          "variables": {
+            "playbookName": "[format('hb-retest-finding-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))]",
+            "sentinelConnectionName": "hb-azuresentinel",
+            "keyVaultConnectionName": "hb-keyvault",
+            "sentinelResponderRole": "3e150937-b8fe-4cfb-8069-0eaf05ecd056",
+            "keyVaultSecretsUserRole": "4633458b-17de-408a-b874-0445c86b69e6"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/connections",
+              "apiVersion": "2016-06-01",
+              "name": "[variables('sentinelConnectionName')]",
+              "location": "[parameters('location')]",
+              "kind": "V1",
+              "properties": {
+                "displayName": "[variables('sentinelConnectionName')]",
+                "parameterValueType": "Alternative",
+                "api": {
+                  "id": "[subscriptionResourceId('Microsoft.Web/locations/managedApis', parameters('location'), 'azuresentinel')]"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Web/connections",
+              "apiVersion": "2016-06-01",
+              "name": "[variables('keyVaultConnectionName')]",
+              "location": "[parameters('location')]",
+              "kind": "V1",
+              "properties": {
+                "displayName": "[variables('keyVaultConnectionName')]",
+                "parameterValueSet": {
+                  "name": "oauthMI",
+                  "values": {
+                    "vaultName": {
+                      "value": "[parameters('vaultName')]"
+                    }
+                  }
+                },
+                "api": {
+                  "id": "[subscriptionResourceId('Microsoft.Web/locations/managedApis', parameters('location'), 'keyvault')]"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Logic/workflows",
+              "apiVersion": "2019-05-01",
+              "name": "[variables('playbookName')]",
+              "location": "[parameters('location')]",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "state": "Enabled",
+                "parameters": {
+                  "$connections": {
+                    "value": {
+                      "azuresentinel": {
+                        "connectionId": "[resourceId('Microsoft.Web/connections', variables('sentinelConnectionName'))]",
+                        "connectionName": "[variables('sentinelConnectionName')]",
+                        "id": "[subscriptionResourceId('Microsoft.Web/locations/managedApis', parameters('location'), 'azuresentinel')]",
+                        "connectionProperties": {
+                          "authentication": {
+                            "type": "ManagedServiceIdentity"
+                          }
+                        }
+                      },
+                      "keyvault": {
+                        "connectionId": "[resourceId('Microsoft.Web/connections', variables('keyVaultConnectionName'))]",
+                        "connectionName": "[variables('keyVaultConnectionName')]",
+                        "id": "[subscriptionResourceId('Microsoft.Web/locations/managedApis', parameters('location'), 'keyvault')]",
+                        "connectionProperties": {
+                          "authentication": {
+                            "type": "ManagedServiceIdentity"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "definition": {
+                  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+                  "contentVersion": "1.0.0.0",
+                  "parameters": {
+                    "$connections": {
+                      "type": "Object",
+                      "defaultValue": {}
+                    },
+                    "apiBase": {
+                      "type": "String",
+                      "defaultValue": "[parameters('humanboundApiBase')]"
+                    },
+                    "organisationId": {
+                      "type": "String",
+                      "defaultValue": "[parameters('organisationId')]"
+                    }
+                  },
+                  "triggers": {
+                    "Microsoft_Sentinel_incident": {
+                      "type": "ApiConnectionWebhook",
+                      "inputs": {
+                        "body": {
+                          "callback_url": "@{listCallbackUrl()}"
+                        },
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                          }
+                        },
+                        "path": "/incident-creation"
+                      }
+                    }
+                  },
+                  "actions": {
+                    "Get_FindingId": {
+                      "type": "Compose",
+                      "inputs": "@triggerBody()?['object']?['properties']?['additionalData']?['customDetails']?['FindingId']"
+                    },
+                    "Condition_has_finding": {
+                      "type": "If",
+                      "runAfter": {
+                        "Get_FindingId": [
+                          "Succeeded"
+                        ]
+                      },
+                      "expression": {
+                        "and": [
+                          {
+                            "not": {
+                              "equals": [
+                                "@outputs('Get_FindingId')",
+                                ""
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "actions": {
+                        "Get_api_key": {
+                          "type": "ApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connection": {
+                                "name": "@parameters('$connections')['keyvault']['connectionId']"
+                              }
+                            },
+                            "method": "get",
+                            "path": "/secrets/@{encodeURIComponent('humanbound-api-key')}/value"
+                          }
+                        },
+                        "Trigger_retest": {
+                          "type": "Http",
+                          "runAfter": {
+                            "Get_api_key": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "method": "POST",
+                            "uri": "@{parameters('apiBase')}/findings/@{outputs('Get_FindingId')}/retest",
+                            "headers": {
+                              "Content-Type": "application/json",
+                              "x-api-key": "@body('Get_api_key')?['value']",
+                              "organisation_id": "@parameters('organisationId')"
+                            },
+                            "body": {
+                              "testing_level": "unit"
+                            }
+                          }
+                        },
+                        "Poll_for_verdict": {
+                          "type": "Until",
+                          "runAfter": {
+                            "Trigger_retest": [
+                              "Succeeded"
+                            ]
+                          },
+                          "expression": "@greater(length(coalesce(body('Get_regressions'), json('[]'))), 0)",
+                          "limit": {
+                            "count": 20,
+                            "timeout": "PT30M"
+                          },
+                          "actions": {
+                            "Delay": {
+                              "type": "Wait",
+                              "inputs": {
+                                "interval": {
+                                  "count": 60,
+                                  "unit": "Second"
+                                }
+                              }
+                            },
+                            "Get_regressions": {
+                              "type": "Http",
+                              "runAfter": {
+                                "Delay": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": {
+                                "method": "GET",
+                                "uri": "@{parameters('apiBase')}/findings/@{outputs('Get_FindingId')}/regressions",
+                                "headers": {
+                                  "x-api-key": "@body('Get_api_key')?['value']",
+                                  "organisation_id": "@parameters('organisationId')"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "Verdict": {
+                          "type": "If",
+                          "runAfter": {
+                            "Poll_for_verdict": [
+                              "Succeeded"
+                            ]
+                          },
+                          "expression": {
+                            "and": [
+                              {
+                                "equals": [
+                                  "@first(body('Get_regressions'))?['outcome']",
+                                  "not_reproduced"
+                                ]
+                              },
+                              {
+                                "equals": [
+                                  "@first(body('Get_regressions'))?['partial']",
+                                  false
+                                ]
+                              }
+                            ]
+                          },
+                          "actions": {
+                            "Comment_verified": {
+                              "type": "ApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                  }
+                                },
+                                "method": "post",
+                                "path": "/Incidents/Comment",
+                                "body": {
+                                  "incidentArmId": "@triggerBody()?['object']?['id']",
+                                  "message": "Humanbound retest verdict: remediation VERIFIED (not_reproduced). Auto-closing."
+                                }
+                              }
+                            },
+                            "Close_incident": {
+                              "type": "ApiConnection",
+                              "runAfter": {
+                                "Comment_verified": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                  }
+                                },
+                                "method": "put",
+                                "path": "/Incidents",
+                                "body": {
+                                  "incidentArmId": "@triggerBody()?['object']?['id']",
+                                  "status": "Closed",
+                                  "classification": {
+                                    "ClassificationAndReason": "BenignPositive",
+                                    "ClassificationReason": "SuspiciousButExpected"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Comment_still_vulnerable": {
+                                "type": "ApiConnection",
+                                "inputs": {
+                                  "host": {
+                                    "connection": {
+                                      "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                    }
+                                  },
+                                  "method": "post",
+                                  "path": "/Incidents/Comment",
+                                  "body": {
+                                    "incidentArmId": "@triggerBody()?['object']?['id']",
+                                    "message": "Humanbound retest verdict: @{first(body('Get_regressions'))?['outcome']} — remediation NOT verified. Incident left open."
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      }
+                    }
+                  }
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/connections', variables('keyVaultConnectionName'))]",
+                "[resourceId('Microsoft.Web/connections', variables('sentinelConnectionName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[guid(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName')), resourceId('Microsoft.Logic/workflows', variables('playbookName')), variables('sentinelResponderRole'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('sentinelResponderRole'))]",
+                "principalId": "[reference(resourceId('Microsoft.Logic/workflows', variables('playbookName')), '2019-05-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Logic/workflows', variables('playbookName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('vaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('vaultName')), resourceId('Microsoft.Logic/workflows', variables('playbookName')), variables('keyVaultSecretsUserRole'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRole'))]",
+                "principalId": "[reference(resourceId('Microsoft.Logic/workflows', variables('playbookName')), '2019-05-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Logic/workflows', variables('playbookName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "playbookName": {
+              "type": "string",
+              "value": "[variables('playbookName')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'key-vault')]",
+        "[resourceId('Microsoft.Resources/deployments', 'sentinel')]"
+      ]
+    }
+  ],
+  "outputs": {
+    "workspaceId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'log-analytics'), '2025-04-01').outputs.workspaceId.value]"
+    },
+    "workspaceName": {
+      "type": "string",
+      "value": "[parameters('workspaceName')]"
+    },
+    "dceEndpoint": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'data-collection'), '2025-04-01').outputs.dceEndpoint.value]"
+    },
+    "dcrImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'data-collection'), '2025-04-01').outputs.dcrImmutableId.value]"
+    },
+    "streamName": {
+      "type": "string",
+      "value": "Custom-AISecurityEvents_CL"
+    },
+    "keyVaultName": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'key-vault'), '2025-04-01').outputs.vaultName.value]"
+    },
+    "connectorFunctionName": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'connector-function'), '2025-04-01').outputs.functionAppName.value]"
+    },
+    "connectorUrl": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'connector-function'), '2025-04-01').outputs.functionAppUrl.value]"
+    },
+    "connectorHbScanUrl": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'connector-function'), '2025-04-01').outputs.functionAppHbScanUrl.value]"
+    }
+  }
+}
