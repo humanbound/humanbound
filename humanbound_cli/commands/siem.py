@@ -18,6 +18,7 @@ from .. import telemetry
 from ..client import HumanboundClient
 from ..exceptions import APIError, NotAuthenticatedError
 from ..siem.azure import teardown
+from ..siem.azure.assets_loader import load_package_pin
 from ..siem.azure.azure_ctx import (
     AzureContextError,
     get_credential,
@@ -32,6 +33,14 @@ from ..siem.azure.deployer import (
     grant_operator_vault_access,
     read_deployment_outputs,
     resolve_signing_secret,
+)
+from ..siem.azure.package import (
+    PackageIntegrityError,
+    compute_sha256,
+    fetch_and_verify_package,
+    fetch_package,
+    restart_function,
+    upload_package,
 )
 from ..siem.azure.verifier import (
     poll_until_seen,
@@ -160,6 +169,18 @@ def siem_group():
     help="Deploy the critical-incident retest playbook (Logic App).",
 )
 @click.option(
+    "--package-url",
+    default=None,
+    help="Connector package source (default: the pinned public baseline release). "
+    "Point this at your own vetted mirror to avoid depending on the public repo.",
+)
+@click.option(
+    "--package-sha256",
+    default=None,
+    help="Expected sha256 for --package-url. Required in non-interactive mode when "
+    "overriding the source; interactively, omit to confirm the computed hash.",
+)
+@click.option(
     "--yes",
     "--non-interactive",
     "-y",
@@ -183,6 +204,8 @@ def install(
     evidence_ingestion,
     enable_hbscan,
     enable_retest_playbook,
+    package_url,
+    package_sha256,
     non_interactive,
     print_cloud_shell,
 ):
@@ -240,6 +263,9 @@ def install(
             evidence_ingestion,
             enable_hbscan,
             enable_retest_playbook,
+            non_interactive,
+            package_url,
+            package_sha256,
         )
     except NotAuthenticatedError:
         telemetry.fire_gated_command_hit()
@@ -248,6 +274,72 @@ def install(
     except APIError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise SystemExit(1)
+
+
+def _resolve_package_source(pin, package_url, package_sha256, non_interactive):
+    """Decide where the connector code is pulled from and how it is verified.
+
+    Returns (url, expected_sha256_or_None, label). The pinned public baseline is
+    the default and is always verified against its pinned sha256. An operator may
+    override the source (a vetted mirror); an override with a sha256 is verified
+    against it, otherwise the computed hash is disclosed for explicit consent.
+    """
+    if package_url is None and not non_interactive:
+        package_url = Prompt.ask("Connector package source (URL)", default=pin["url"])
+    if package_url is None or package_url == pin["url"]:
+        return pin["url"], pin["sha256"], f"baseline {pin['version']}"
+    # Operator-supplied source.
+    if package_sha256 is None and not non_interactive:
+        entered = Prompt.ask(
+            "Expected sha256 for this source (blank to confirm the computed hash)",
+            default="",
+        )
+        package_sha256 = entered or None
+    return package_url, package_sha256, "custom source"
+
+
+def _confirm_deploy(subscription, resource_group, location, source, non_interactive) -> bool:
+    """Disclose exactly what will be deployed — including that code is run and
+    from where — and get explicit consent. In non-interactive mode (CI) consent
+    is implied (an unverified custom source is rejected earlier)."""
+    console.print()
+    console.print("[bold]About to deploy into your Azure subscription:[/bold]")
+    console.print(f"  Subscription:    {subscription}")
+    console.print(f"  Resource group:  {resource_group}  ({location})")
+    console.print(
+        "  Resources:       Log Analytics + Microsoft Sentinel, DCE/DCR, "
+        "Key Vault, Storage, and a Python Function App"
+    )
+    console.print("  [bold]This deploys and runs code:[/bold]")
+    console.print(f"    • Connector ({source['label']})")
+    console.print(f"    • Source:  {source['url']}")
+    if source["verified"]:
+        console.print(f"    • Integrity:  sha256 {source['sha256'][:16]}… [green]VERIFIED[/green]")
+    else:
+        console.print(
+            f"    • Integrity:  sha256 {source['sha256'][:16]}… "
+            "[yellow]UNVERIFIED[/yellow] (computed from the download; no pinned hash supplied)"
+        )
+    console.print(
+        "    • Served from your OWN private storage blob via the app's managed "
+        "identity — nothing is fetched from a public URL at runtime"
+    )
+    console.print("  Managed-identity roles granted to the Function App:")
+    console.print("    • Monitoring Metrics Publisher (data collection rule — ingest)")
+    console.print("    • Key Vault Secrets User (connector vault)")
+    console.print("    • Storage Blob Data Reader (its own storage account)")
+    console.print(
+        "  In your Humanbound org: a webhook and a dedicated install API key are created."
+    )
+    console.print()
+    if non_interactive:
+        return True
+    prompt = (
+        "Proceed with the deployment?"
+        if source["verified"]
+        else "Proceed with this UNVERIFIED source?"
+    )
+    return Confirm.ask(prompt, default=False)
 
 
 def _run_install(
@@ -259,6 +351,9 @@ def _run_install(
     evidence_ingestion,
     enable_hbscan,
     enable_retest_playbook,
+    non_interactive=False,
+    package_url=None,
+    package_sha256=None,
 ):
     console.print(f"[bold]hb siem install azure[/bold] — org {client.organisation_id}")
     _ok(f"Humanbound session (org {client.organisation_id})")
@@ -289,6 +384,48 @@ def _run_install(
         console.print("\n[bold red]INSTALL FAILED[/bold red] — nothing was created.")
         raise SystemExit(1)
     _ok("RBAC OK (Contributor + User Access Administrator, or Owner)")
+
+    # 2b. Resolve + fetch the connector package, verify its integrity, then
+    # disclose and get consent — before any resource is created or key is minted.
+    pin = load_package_pin()
+    url, expected_sha, label = _resolve_package_source(
+        pin, package_url, package_sha256, non_interactive
+    )
+    if expected_sha:
+        _step(f"Fetching and verifying the connector package ({label})")
+        try:
+            package_bytes = fetch_and_verify_package(url, expected_sha)
+        except PackageIntegrityError as e:
+            _fail(str(e))
+            console.print("\n[bold red]INSTALL ABORTED[/bold red] — nothing was created.")
+            raise SystemExit(1)
+        except Exception as e:
+            _fail(f"could not fetch the connector package: {e}")
+            console.print("\n[bold red]INSTALL ABORTED[/bold red] — nothing was created.")
+            raise SystemExit(1)
+        shown_sha, verified = expected_sha, True
+        _ok(f"package verified (sha256 {expected_sha[:12]}…, {len(package_bytes) // 1024} KiB)")
+    else:
+        # Override with no known-good hash: refuse to deploy unverified code in
+        # CI; interactively, compute + disclose the hash for explicit consent.
+        if non_interactive:
+            _fail("overriding --package-url in non-interactive mode requires --package-sha256")
+            console.print("\n[bold red]INSTALL ABORTED[/bold red] — nothing was created.")
+            raise SystemExit(1)
+        _step(f"Fetching the connector package ({label})")
+        try:
+            package_bytes = fetch_package(url)
+        except Exception as e:
+            _fail(f"could not fetch the connector package: {e}")
+            console.print("\n[bold red]INSTALL ABORTED[/bold red] — nothing was created.")
+            raise SystemExit(1)
+        shown_sha, verified = compute_sha256(package_bytes), False
+        _ok(f"package downloaded ([yellow]unverified[/yellow], {len(package_bytes) // 1024} KiB)")
+
+    source = {"label": label, "url": url, "sha256": shown_sha, "verified": verified}
+    if not _confirm_deploy(subscription, resource_group, location, source, non_interactive):
+        console.print("\n[bold yellow]INSTALL CANCELLED[/bold yellow] — nothing was created.")
+        raise SystemExit(1)
 
     # 3. Signing secret + install API key. On a re-run (existing vault) reuse
     # the stored secret and keep the existing API key; on a fresh install,
@@ -345,6 +482,24 @@ def _run_install(
             _ok("operator can read the signing secret (re-runs and verify work)")
         else:
             _fail("could not grant Key Vault access; `verify` may need it granted manually")
+
+    # 4c. Upload the integrity-verified package to the connector's own private
+    # blob, then restart so it loads via managed identity (no public fetch).
+    _step("Uploading the verified connector package to its private blob")
+    upload_package(
+        cred,
+        subscription,
+        resource_group,
+        outputs.storage_account,
+        outputs.package_container,
+        outputs.package_blob_name,
+        package_bytes,
+        log=_detail,
+    )
+    _ok("connector package uploaded (private blob, managed-identity read)")
+    _step("Restarting the connector to load the package")
+    restart_function(cred, subscription, resource_group, outputs.function_name, log=_detail)
+    _ok("connector restarted")
 
     # 5. Wire the webhook (CLI-authoritative; connector self-registration is off).
     _step(f"Registering the platform webhook at {outputs.connector_url}")

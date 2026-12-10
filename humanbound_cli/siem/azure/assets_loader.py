@@ -38,3 +38,14 @@ def arm_parameter_names() -> set[str]:
 def load_dashboard() -> dict:
     """Return the CISO dashboard (Sentinel workbook) definition as a dict."""
     return _read_asset("dashboard.json")
+
+
+@lru_cache(maxsize=1)
+def load_package_pin() -> dict:
+    """Return the pinned connector run-from-package descriptor.
+
+    ``{version, url, sha256}`` — the public release the CLI downloads, verifies
+    by sha256, and uploads to the install's own private blob. Pinned to the CLI
+    version so an install is reproducible and tamper-evident.
+    """
+    return _read_asset("package.json")

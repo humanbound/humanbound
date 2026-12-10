@@ -7,6 +7,7 @@ from click.testing import CliRunner
 
 from humanbound_cli.main import cli
 from humanbound_cli.siem.azure.deployer import DeployOutputs
+from humanbound_cli.siem.azure.package import PackageIntegrityError
 
 runner = CliRunner()
 
@@ -20,7 +21,18 @@ DEFAULT_OUTPUTS = DeployOutputs(
     "workspaces/la-humanbound/Workbooks",
     workspace_name="la-humanbound",
     vault_name="kvhbabc123",
+    function_name="func-hb-connector-abc123",
+    storage_account="sthbconnabc123",
+    package_container="app-package",
+    package_blob_name="connector.zip",
 )
+
+PIN = {
+    "version": "connector-v0.1.0",
+    "url": "https://github.com/humanbound/humanbound-siem-integration/releases/"
+    "download/connector-v0.1.0/connector.zip",
+    "sha256": "ab" * 32,
+}
 
 
 def _mock_client():
@@ -41,6 +53,10 @@ def _patched(**overrides):
         "resolve_signing_secret": MagicMock(return_value="gen-secret"),
         "mint_install_api_key": MagicMock(return_value=("key-1", "hb_val")),
         "revoke_install_api_key": MagicMock(),
+        "load_package_pin": MagicMock(return_value=PIN),
+        "fetch_and_verify_package": MagicMock(return_value=b"connector-zip-bytes"),
+        "upload_package": MagicMock(),
+        "restart_function": MagicMock(),
         "ensure_resource_group": MagicMock(),
         "grant_operator_vault_access": MagicMock(return_value=True),
         "principal_object_id": MagicMock(return_value="oid-operator"),
@@ -80,6 +96,17 @@ def test_install_happy_path():
     assert up_args[1] == "https://conn.example.net/api/webhook"
     assert up_args[2] == "gen-secret"
     m["poll_until_seen"].assert_called_once()
+    # The connector package is fetched + verified against the pin, then uploaded
+    # to the install's own private blob and the function restarted.
+    m["fetch_and_verify_package"].assert_called_once_with(PIN["url"], PIN["sha256"])
+    m["upload_package"].assert_called_once()
+    up_pkg = m["upload_package"].call_args.args
+    assert up_pkg[3] == "sthbconnabc123"  # storage account
+    assert up_pkg[4] == "app-package"  # container
+    assert up_pkg[5] == "connector.zip"  # blob
+    assert up_pkg[6] == b"connector-zip-bytes"  # verified bytes
+    m["restart_function"].assert_called_once()
+    assert m["restart_function"].call_args.args[3] == "func-hb-connector-abc123"
 
 
 def test_install_rerun_reuses_secret_and_upserts():
@@ -200,3 +227,95 @@ def test_uninstall_command_invokes_teardown():
         result = runner.invoke(cli, ["siem", "uninstall", "azure", "--force", "--non-interactive"])
     assert result.exit_code == 0, result.output
     mock_teardown.uninstall.assert_called_once()
+
+
+# --- code-deploy transparency + integrity ---------------------------------
+
+
+def test_install_aborts_on_package_integrity_failure():
+    # A tampered/sha-mismatched package aborts BEFORE any Azure write or key mint.
+    with _patched(
+        fetch_and_verify_package=MagicMock(
+            side_effect=PackageIntegrityError("connector package sha256 mismatch")
+        )
+    ) as m:
+        result = runner.invoke(cli, ["siem", "install", "azure", "--non-interactive"])
+    assert result.exit_code == 1
+    assert "aborted" in result.output.lower()
+    m["mint_install_api_key"].assert_not_called()
+    m["deploy"].assert_not_called()
+
+
+def test_install_discloses_code_deploy_and_cancels_on_decline():
+    # Interactive: the disclosure names the code source + version, and declining
+    # the confirmation creates nothing.
+    with _patched(Confirm=MagicMock(ask=MagicMock(return_value=False))) as m:
+        result = runner.invoke(
+            cli,
+            [
+                "siem",
+                "install",
+                "azure",
+                "--resource-group",
+                "rg-1",
+                "--location",
+                "eastus",
+                "--workspace-name",
+                "la-humanbound",
+                "--evidence-ingestion",
+                "critical-only",
+                "--package-url",
+                PIN["url"],  # == baseline, so no source prompt
+            ],
+        )
+    assert result.exit_code == 1
+    assert "cancelled" in result.output.lower()
+    # The disclosure told the operator code would be deployed, and from where.
+    assert "deploys and runs code" in result.output.lower()
+    assert PIN["version"] in result.output
+    m["deploy"].assert_not_called()
+    m["mint_install_api_key"].assert_not_called()
+
+
+def test_install_override_source_with_sha_is_verified():
+    # An operator can point at a vetted mirror; with a sha256 it is verified
+    # against it and the install proceeds.
+    mirror = "https://mirror.internal/connector.zip"
+    with _patched() as m:
+        result = runner.invoke(
+            cli,
+            [
+                "siem",
+                "install",
+                "azure",
+                "--non-interactive",
+                "--package-url",
+                mirror,
+                "--package-sha256",
+                PIN["sha256"],
+            ],
+        )
+    assert result.exit_code == 0, result.output
+    m["fetch_and_verify_package"].assert_called_once_with(mirror, PIN["sha256"])
+    m["deploy"].assert_called_once()
+
+
+def test_install_override_without_sha_rejected_in_ci():
+    # Overriding the source in non-interactive mode without a hash is refused —
+    # we never deploy unverified code unattended.
+    with _patched() as m:
+        result = runner.invoke(
+            cli,
+            [
+                "siem",
+                "install",
+                "azure",
+                "--non-interactive",
+                "--package-url",
+                "https://mirror.internal/connector.zip",
+            ],
+        )
+    assert result.exit_code == 1
+    assert "requires --package-sha256" in result.output
+    m["deploy"].assert_not_called()
+    m["mint_install_api_key"].assert_not_called()

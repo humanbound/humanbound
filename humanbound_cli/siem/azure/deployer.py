@@ -75,6 +75,11 @@ class DeployOutputs:
     dashboard_url: str
     workspace_name: str
     vault_name: str
+    # Function App + its private package blob, for the run-from-package upload.
+    function_name: str = ""
+    storage_account: str = ""
+    package_container: str = ""
+    package_blob_name: str = ""
 
 
 def _resource_client(cred: Any, subscription_id: str) -> Any:
@@ -245,6 +250,10 @@ def deploy(
         dashboard_url=_dashboard_url(sub, rg, workspace_name),
         workspace_name=workspace_name,
         vault_name=outputs.get("keyVaultName", ""),
+        function_name=outputs.get("connectorFunctionName", ""),
+        storage_account=outputs.get("connectorStorageAccount", ""),
+        package_container=outputs.get("connectorPackageContainer", ""),
+        package_blob_name=outputs.get("connectorPackageBlobName", ""),
     )
 
 

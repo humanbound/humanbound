@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.40.2.10011",
-      "templateHash": "14913919288141531369"
+      "templateHash": "5763566010979889956"
     }
   },
   "parameters": {
@@ -1557,7 +1557,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.40.2.10011",
-              "templateHash": "15922268556865198363"
+              "templateHash": "14827179347280797289"
             }
           },
           "parameters": {
@@ -1627,8 +1627,11 @@
             "storageAccountName": "[format('sthbconn{0}', variables('suffix'))]",
             "functionAppName": "[format('func-hb-connector-{0}', variables('suffix'))]",
             "appServicePlanName": "[format('asp-hb-connector-{0}', variables('suffix'))]",
+            "packageContainer": "app-package",
+            "packageBlobName": "connector.zip",
             "monitoringMetricsPublisher": "3913510d-42f4-4e42-8a64-420c390055eb",
-            "keyVaultSecretsUser": "4633458b-17de-408a-b874-0445c86b69e6"
+            "keyVaultSecretsUser": "4633458b-17de-408a-b874-0445c86b69e6",
+            "storageBlobDataReader": "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1"
           },
           "resources": [
             {
@@ -1644,6 +1647,25 @@
                 "supportsHttpsTrafficOnly": true,
                 "minimumTlsVersion": "TLS1_2"
               }
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}', variables('storageAccountName'), 'default')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}/{2}', variables('storageAccountName'), 'default', variables('packageContainer'))]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', variables('storageAccountName'), 'default')]"
+              ]
             },
             {
               "type": "Microsoft.Web/serverfarms",
@@ -1691,8 +1713,8 @@
                       "value": "EnableWorkerIndexing"
                     },
                     {
-                      "name": "SCM_DO_BUILD_DURING_DEPLOYMENT",
-                      "value": "true"
+                      "name": "WEBSITE_RUN_FROM_PACKAGE",
+                      "value": "[format('{0}{1}/{2}', reference(resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName')), '2023-05-01').primaryEndpoints.blob, variables('packageContainer'), variables('packageBlobName'))]"
                     },
                     {
                       "name": "DCE_ENDPOINT",
@@ -1772,6 +1794,21 @@
               "dependsOn": [
                 "[resourceId('Microsoft.Web/sites', variables('functionAppName'))]"
               ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName')), resourceId('Microsoft.Web/sites', variables('functionAppName')), variables('storageBlobDataReader'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataReader'))]",
+                "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('functionAppName')), '2023-12-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/sites', variables('functionAppName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName'))]"
+              ]
             }
           ],
           "outputs": {
@@ -1790,6 +1827,18 @@
             "functionAppPrincipalId": {
               "type": "string",
               "value": "[reference(resourceId('Microsoft.Web/sites', variables('functionAppName')), '2023-12-01', 'full').identity.principalId]"
+            },
+            "storageAccountName": {
+              "type": "string",
+              "value": "[variables('storageAccountName')]"
+            },
+            "packageContainer": {
+              "type": "string",
+              "value": "[variables('packageContainer')]"
+            },
+            "packageBlobName": {
+              "type": "string",
+              "value": "[variables('packageBlobName')]"
             }
           }
         }
@@ -2242,6 +2291,18 @@
     "connectorHbScanUrl": {
       "type": "string",
       "value": "[reference(resourceId('Microsoft.Resources/deployments', 'connector-function'), '2025-04-01').outputs.functionAppHbScanUrl.value]"
+    },
+    "connectorStorageAccount": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'connector-function'), '2025-04-01').outputs.storageAccountName.value]"
+    },
+    "connectorPackageContainer": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'connector-function'), '2025-04-01').outputs.packageContainer.value]"
+    },
+    "connectorPackageBlobName": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'connector-function'), '2025-04-01').outputs.packageBlobName.value]"
     }
   }
 }
