@@ -7,7 +7,7 @@ keywords:
   - Azure SIEM
   - hb siem install azure
   - Log Analytics
-  - Sentinel workbook
+  - Azure portal dashboard
   - one-command install
 ---
 
@@ -30,7 +30,7 @@ Into your subscription and resource group:
 - A **Log Analytics** workspace and a custom `AISecurityEvents_CL` table
 - A **Data Collection Endpoint** + **Rule** (DCE/DCR) for the Logs Ingestion API
 - **Microsoft Sentinel** enabled on the workspace, plus the Sentinel content:
-  the branded **CISO dashboard** workbook, analytic rules, and hunting queries
+  the branded **CISO portal dashboard**, analytic rules, and hunting queries
 - A **Key Vault** holding the webhook signing secret and the install API key
 - The **connector Function App** (the webhook receiver that transforms events
   into the `AISecurityEvents_CL` schema)
@@ -138,7 +138,7 @@ Shell. You then register the webhook with `hb webhooks add`.
 | `1` | Error before completion (e.g. missing RBAC, sign-in failure). Nothing is left half-wired. |
 
 !!! note "Where the assets come from"
-    The deployable assets (compiled ARM template + the CISO dashboard workbook)
+    The deployable assets (compiled ARM template + the CISO portal dashboard)
     are vendored into the CLI from the
     [`humanbound-siem-integration`](https://github.com/humanbound/humanbound-siem-integration)
     repository, so installs are offline and pinned to the CLI version.

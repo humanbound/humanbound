@@ -2,8 +2,8 @@
 # Copyright (c) 2024-2026 Humanbound
 """Load the vendored Azure deployment assets.
 
-The compiled ARM template and the CISO dashboard (a Microsoft Sentinel
-workbook) are vendored into the package from the ``humanbound-siem-integration``
+The compiled ARM template and the CISO dashboard (an Azure portal dashboard)
+are vendored into the package from the ``humanbound-siem-integration``
 repository — the single source of truth — by ``scripts/sync_siem_assets.py``.
 Installs are therefore offline and pinned to the CLI version; nothing is
 fetched at runtime.
@@ -36,7 +36,7 @@ def arm_parameter_names() -> set[str]:
 
 @lru_cache(maxsize=1)
 def load_dashboard() -> dict:
-    """Return the CISO dashboard (Sentinel workbook) definition as a dict."""
+    """Return the CISO dashboard (Azure portal dashboard) definition as a dict."""
     return _read_asset("dashboard.json")
 
 

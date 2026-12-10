@@ -4,7 +4,7 @@
 """Sync the vendored Azure SIEM assets from humanbound-siem-integration.
 
 The integration repo is the single source of truth for the deployable assets.
-This script compiles its Bicep to ARM and copies the CISO dashboard workbook
+This script compiles its Bicep to ARM and copies the CISO portal dashboard
 into the CLI package, so the committed assets stay reproducible and pinned to
 the CLI version. Run it from CI (or by hand) whenever the integration repo
 changes.
@@ -26,7 +26,7 @@ from pathlib import Path
 
 PKG_ASSETS = Path(__file__).resolve().parent.parent / "humanbound_cli" / "siem" / "azure" / "assets"
 BICEP_RELATIVE = Path("sentinel/infrastructure/main.bicep")
-WORKBOOK_RELATIVE = Path("sentinel/sentinel-content/workbook.json")
+DASHBOARD_RELATIVE = Path("sentinel/sentinel-content/dashboard.json")
 
 
 def _default_integration_repo() -> Path:
@@ -38,11 +38,11 @@ def _default_integration_repo() -> Path:
 
 def sync(integration_repo: Path) -> None:
     bicep = integration_repo / BICEP_RELATIVE
-    workbook = integration_repo / WORKBOOK_RELATIVE
+    dashboard = integration_repo / DASHBOARD_RELATIVE
     if not bicep.is_file():
         raise SystemExit(f"Bicep template not found: {bicep}")
-    if not workbook.is_file():
-        raise SystemExit(f"Workbook not found: {workbook}")
+    if not dashboard.is_file():
+        raise SystemExit(f"Dashboard not found: {dashboard}")
 
     arm_out = PKG_ASSETS / "arm" / "main.json"
     arm_out.parent.mkdir(parents=True, exist_ok=True)
@@ -56,8 +56,8 @@ def sync(integration_repo: Path) -> None:
     json.loads(arm_out.read_text(encoding="utf-8"))
 
     dashboard_out = PKG_ASSETS / "dashboard.json"
-    print(f"Copying {workbook} -> {dashboard_out}")
-    shutil.copyfile(workbook, dashboard_out)
+    print(f"Copying {dashboard} -> {dashboard_out}")
+    shutil.copyfile(dashboard, dashboard_out)
     json.loads(dashboard_out.read_text(encoding="utf-8"))
 
     print("SIEM assets synced.")

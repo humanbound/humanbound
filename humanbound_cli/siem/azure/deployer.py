@@ -180,15 +180,6 @@ def find_existing_vault_name(cred: Any, sub: str, rg: str) -> str | None:
     return None
 
 
-def _dashboard_url(sub: str, rg: str, workspace_name: str) -> str:
-    """Portal deep link to the workspace's Sentinel workbooks (the CISO dashboard)."""
-    return (
-        "https://portal.azure.com/#@/resource/subscriptions/"
-        f"{sub}/resourceGroups/{rg}/providers/Microsoft.OperationalInsights/"
-        f"workspaces/{workspace_name}/Workbooks"
-    )
-
-
 def _deployment_outputs(deployment: dict | None) -> dict:
     props = (deployment or {}).get("properties") or {}
     return {key: entry.get("value") for key, entry in (props.get("outputs") or {}).items()}
@@ -247,7 +238,7 @@ def deploy(
     return DeployOutputs(
         connector_url=outputs.get("connectorUrl", ""),
         hbscan_url=outputs.get("connectorHbScanUrl", ""),
-        dashboard_url=_dashboard_url(sub, rg, workspace_name),
+        dashboard_url=outputs.get("cisoDashboardUrl", ""),
         workspace_name=workspace_name,
         vault_name=outputs.get("keyVaultName", ""),
         function_name=outputs.get("connectorFunctionName", ""),

@@ -15,6 +15,7 @@ ARM_OUTPUTS = {
     "connectorHbScanUrl": "https://conn.example.net/api/hbscan",
     "workspaceName": "la-humanbound",
     "keyVaultName": "kvhbabc123",
+    "cisoDashboardUrl": "https://portal.azure.com/#@/dashboard/arm/subscriptions/sub-1/ciso",
 }
 
 
@@ -43,9 +44,8 @@ def test_deploy_returns_outputs():
     assert out.hbscan_url == "https://conn.example.net/api/hbscan"
     assert out.workspace_name == "la-humanbound"
     assert out.vault_name == "kvhbabc123"
-    # dashboard_url is derived (no ARM output), pointing at the workspace workbooks.
-    assert "sub-1" in out.dashboard_url and "rg-1" in out.dashboard_url
-    assert "la-humanbound" in out.dashboard_url
+    # dashboard_url comes straight from the ARM cisoDashboardUrl output.
+    assert out.dashboard_url == "https://portal.azure.com/#@/dashboard/arm/subscriptions/sub-1/ciso"
     # The deployment targets the Resource Manager deployments REST endpoint.
     assert "Microsoft.Resources/deployments" in mock_put.call_args.args[0]
 
