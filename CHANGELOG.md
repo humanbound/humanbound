@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`hb siem install azure`** stands up the Humanbound CISO dashboard in a
+  customer's own Microsoft Sentinel from a single command. It deploys the
+  Sentinel stack (Log Analytics, DCE/DCR, Key Vault, the connector Function App,
+  and the Sentinel content) using browser device-code auth and the Azure SDK —
+  no local `az` CLI — then registers the Humanbound platform webhook at the
+  deployed connector URL (CLI-authoritative) and verifies the pipe end-to-end
+  with a benign synthetic `connector.healthcheck` event that the dashboard and
+  rules exclude. Re-runs are idempotent (the webhook signing secret is generated
+  once and reused from Key Vault, and the install API key is not re-minted).
+  `hb siem verify azure` re-checks the pipe against an existing install, and
+  `hb siem uninstall azure` removes only the resources the install created (never
+  a pre-existing resource group) and revokes the install API key.
+  `--print-cloud-shell` emits a paste-ready Azure Cloud Shell bundle instead of
+  deploying locally.
+
 ## [2.16.0] — 2026-12-07
 
 ### Added

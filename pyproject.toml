@@ -59,6 +59,12 @@ dependencies = [
     "posthog>=3.0",
     "starlette>=0.37.0",
     "uvicorn>=0.27.0",
+    "azure-identity>=1.19",
+    "azure-mgmt-resource>=23",
+    "azure-mgmt-authorization>=4",
+    "azure-monitor-query>=1.4",
+    "azure-keyvault-secrets>=4.8",
+    "pyjwt>=2",
 ]
 
 [project.optional-dependencies]
@@ -117,6 +123,8 @@ humanbound_cli = [
     "templates/*.svg",
     "templates/compliance/*.yaml",
     "templates/orchestrator/*.tmpl",
+    "siem/azure/assets/*.json",
+    "siem/azure/assets/arm/*.json",
     "py.typed",
 ]
 

@@ -15,6 +15,9 @@ keywords:
 
 Humanbound delivers security events in real time to your SOC tooling. Every finding, posture change, drift detection, and ASCAM phase transition is emitted as a structured, HMAC-signed webhook event that any SIEM, ticketing system, or automation platform can consume.
 
+!!! tip "Microsoft Sentinel"
+    For Microsoft Sentinel, skip the manual webhook setup: `hb siem install azure` stands up the Humanbound CISO dashboard and wires the webhook for you in one command. See [Microsoft Sentinel](sentinel.md).
+
 ## Webhook Architecture
 
 Webhooks are configured at the organisation level. Each webhook specifies a delivery URL, a shared signing secret, and optional filters by event type or project. When a security event occurs, Humanbound:
