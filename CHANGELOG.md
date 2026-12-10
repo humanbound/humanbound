@@ -42,6 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   judge's explanation, an `error` verdict is an error so it never reads as a
   pass, and the transcript goes in `system-out`. Works in local and platform
   mode, always exports every log (no paging), and honours `--verdict`.
+- **`LocalRunner(output_dir=...)` chooses where local results go** (#177).
+  The default, `.humanbound/results`, keeps today's layout, and the CLI always
+  uses it. Another folder is written to and read back from (`get_result()`,
+  `get_logs()`, `list_experiments()`, `get_posture()`); only that folder and
+  the run folders in it are set to owner-only, never the folders above it.
+  `output_dir=None` writes nothing: results stay in memory for the runs this
+  runner started, so a run in a directory you can't write to no longer ends as
+  `Failed`, and an unknown experiment ID is never looked up on disk.
 
 ### Documentation
 - **The Adversarial Testing Engine page says what the engine is and how to run
