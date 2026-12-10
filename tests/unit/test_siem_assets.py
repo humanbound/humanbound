@@ -22,10 +22,8 @@ def test_arm_template_loads_and_has_required_params():
 
 
 def test_dashboard_asset_parses():
-    # The CISO dashboard ships as a Microsoft Sentinel workbook definition
-    # (top-level version/items/$schema), not an Azure portal dashboard.
+    # The CISO dashboard ships as an Azure portal dashboard definition
+    # (Microsoft.Portal/dashboards properties: top-level lenses + metadata).
     dashboard = assets_loader.load_dashboard()
     assert isinstance(dashboard, dict)
-    assert dashboard.get("version")
-    items = dashboard.get("items")
-    assert isinstance(items, list) and items
+    assert isinstance(dashboard.get("lenses"), list) and dashboard["lenses"]
