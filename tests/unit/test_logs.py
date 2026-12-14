@@ -431,6 +431,43 @@ class TestLocalMode:
         assert ">C</text>" in html
 
 
+class TestPlatformExportPaging:
+    TWO_PAGES = [
+        {"data": [MOCK_LOG], "has_next_page": True},
+        {"data": [MOCK_LOG_PASS], "has_next_page": False},
+    ]
+
+    @patch(RUNNER_PATCH)
+    def test_json_all_fetches_every_page(self, mock_get_runner, tmp_path):
+        client = _make_client()
+        client.get_experiment_logs.side_effect = self.TWO_PAGES
+        mock_get_runner.return_value = platform_runner(client)
+        out = tmp_path / "out.json"
+
+        result = runner.invoke(
+            cli, ["logs", "--format", "json", "--all", "-o", str(out), MOCK_EXPERIMENT["id"]]
+        )
+
+        assert_exit_ok(result)
+        assert client.get_experiment_logs.call_count == 2
+        assert json.loads(out.read_text())["total_logs"] == 2
+
+    @patch("humanbound_cli.report.generate_html_report", return_value="<html></html>")
+    @patch(RUNNER_PATCH)
+    def test_html_fetches_every_page(self, mock_get_runner, mock_report, tmp_path):
+        client = _make_client()
+        client.get_experiment_logs.side_effect = self.TWO_PAGES
+        mock_get_runner.return_value = platform_runner(client)
+
+        result = runner.invoke(
+            cli, ["logs", "--format", "html", "-o", str(tmp_path / "r.html"), MOCK_EXPERIMENT["id"]]
+        )
+
+        assert_exit_ok(result)
+        assert client.get_experiment_logs.call_count == 2
+        assert len(mock_report.call_args.args[1]) == 2
+
+
 # ---------------------------------------------------------------------------
 # Argument routing (options after the ID, subcommand dispatch)
 # ---------------------------------------------------------------------------

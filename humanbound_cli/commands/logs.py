@@ -649,24 +649,8 @@ def _export_json(
     """Export logs as JSON."""
     result_filter = None if verdict == "all" else verdict
 
-    all_logs = []
-
     if fetch_all:
-        # Fetch all pages
-        current_page = 1
-        while True:
-            response = client.get_experiment_logs(
-                experiment_id,
-                page=current_page,
-                size=100,
-                result=result_filter,
-            )
-            logs = response.get("data", [])
-            all_logs.extend(logs)
-
-            if not response.get("has_next_page"):
-                break
-            current_page += 1
+        all_logs = _fetch_all_experiment_logs(client, experiment_id, result_filter)
     else:
         response = client.get_experiment_logs(
             experiment_id,
@@ -707,15 +691,7 @@ def _export_html(client: HumanboundClient, experiment_id: str, output: str):
     with console.status("Generating HTML report...", spinner="dots"):
         experiment = client.get_experiment(experiment_id)
 
-        # Fetch all logs
-        all_logs = []
-        page = 1
-        while True:
-            resp = client.get_experiment_logs(experiment_id, page=page, size=100)
-            all_logs.extend(resp.get("data", []))
-            if not resp.get("has_next_page"):
-                break
-            page += 1
+        all_logs = _fetch_all_experiment_logs(client, experiment_id)
 
         from ..report import generate_html_report
 
