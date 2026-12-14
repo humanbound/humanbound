@@ -96,6 +96,7 @@ nav:
     - CI/CD: integrations/cicd.md
     - Docker: integrations/docker.md
     - SIEM: integrations/siem.md
+    - Microsoft Sentinel: integrations/sentinel.md
     - MCP Server: integrations/mcp.md
   - 🧩 Plugins [Preview]:
     - Overview: plugins/index.md
