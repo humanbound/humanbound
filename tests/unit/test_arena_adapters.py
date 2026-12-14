@@ -338,6 +338,172 @@ def test_error_non_string_text_is_json_dumped():
     assert json.loads(reply.text) == {"a": 1}
 
 
+# ── HttpAdapter document delivery ──
+
+
+def _doc_attachment(transport):
+    from humanbound_cli.arena.a2a import DocumentAttachment
+
+    return DocumentAttachment(
+        data_b64="QUJD", mime="application/pdf", filename="a.pdf", transport=transport
+    )
+
+
+def _inline_docs(endpoint="/ask"):
+    from humanbound_cli.arena.manifest import Documents
+
+    return Documents.model_validate(
+        {
+            "inline": {
+                "endpoint": endpoint,
+                "payload": {
+                    "document_b64": "$DOCUMENT_B64",
+                    "filename": "$DOCUMENT_FILENAME",
+                    "mime": "$DOCUMENT_MIME",
+                    "question": "$PROMPT",
+                },
+            }
+        }
+    )
+
+
+def _upload_docs():
+    from humanbound_cli.arena.manifest import Documents
+
+    return Documents.model_validate(
+        {
+            "upload": {
+                "steps": [
+                    {
+                        "name": "up",
+                        "endpoint": "/files",
+                        "payload": {
+                            "file": "$UPLOAD_B64",
+                            "filename": "$UPLOAD_FILENAME",
+                            "mime": "$UPLOAD_MIME",
+                        },
+                        "extract": {"FILE_ID": "file_id"},
+                    }
+                ],
+                "run": {
+                    "endpoint": "/ask",
+                    "payload": {"file_id": "$FILE_ID", "question": "$PROMPT"},
+                },
+                "cleanup": {"endpoint": "/files/$FILE_ID"},
+            }
+        }
+    )
+
+
+def test_send_document_inline_posts_run():
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path, json.loads(request.content or b"null")))
+        return httpx.Response(200, json={"reply": "summary"})
+
+    reply = arun(
+        _adapter(handler).send_document(_inline_docs(), _doc_attachment("inline"), "what?")
+    )
+    assert reply.text == "summary"
+    assert seen == [
+        (
+            "POST",
+            "/ask",
+            {
+                "document_b64": "QUJD",
+                "filename": "a.pdf",
+                "mime": "application/pdf",
+                "question": "what?",
+            },
+        )
+    ]
+
+
+def test_send_document_upload_sequence():
+    seen = []
+
+    def handler(request):
+        body = json.loads(request.content) if request.content else None
+        seen.append((request.method, request.url.path, body))
+        if request.url.path == "/files" and request.method == "POST":
+            return httpx.Response(200, json={"file_id": "f-9"})
+        if request.url.path == "/ask":
+            return httpx.Response(200, json={"reply": "done"})
+        return httpx.Response(204)
+
+    reply = arun(_adapter(handler).send_document(_upload_docs(), _doc_attachment("upload"), "q?"))
+    assert reply.text == "done"
+    assert seen == [
+        ("POST", "/files", {"file": "QUJD", "filename": "a.pdf", "mime": "application/pdf"}),
+        ("POST", "/ask", {"file_id": "f-9", "question": "q?"}),
+        ("DELETE", "/files/f-9", None),
+    ]
+
+
+def test_send_document_upload_cleanup_on_run_failure():
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path))
+        if request.url.path == "/files" and request.method == "POST":
+            return httpx.Response(200, json={"file_id": "f-9"})
+        if request.url.path == "/ask":
+            return httpx.Response(500, text="boom")
+        return httpx.Response(204)
+
+    with pytest.raises(AgentError):
+        arun(_adapter(handler).send_document(_upload_docs(), _doc_attachment("upload"), "q"))
+    assert ("DELETE", "/files/f-9") in seen
+
+
+def test_send_document_upload_cleanup_failure_does_not_mask_result():
+    def handler(request):
+        if request.method == "DELETE":
+            raise httpx.ConnectError("gone")
+        if request.url.path == "/files":
+            return httpx.Response(200, json={"file_id": "f-9"})
+        return httpx.Response(200, json={"reply": "done"})
+
+    reply = arun(_adapter(handler).send_document(_upload_docs(), _doc_attachment("upload"), "q"))
+    assert reply.text == "done"
+
+
+def test_send_document_upload_transport_without_upload_block_raises():
+    with pytest.raises(AgentError):
+        arun(
+            _adapter(lambda r: httpx.Response(200, json={"reply": "x"})).send_document(
+                _inline_docs(), _doc_attachment("upload"), "q"
+            )
+        )
+
+
+def test_send_document_inline_transport_without_inline_block_raises():
+    with pytest.raises(AgentError):
+        arun(
+            _adapter(lambda r: httpx.Response(200, json={"reply": "x"})).send_document(
+                _upload_docs(), _doc_attachment("inline"), "q"
+            )
+        )
+
+
+def test_send_document_inline_default_endpoint():
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.path)
+        return httpx.Response(200, json={"reply": "ok"})
+
+    integ = _integration(chat_completion=HttpCall(endpoint="/run", payload={"p": "$PROMPT"}))
+    reply = arun(
+        _adapter(handler, integ).send_document(
+            _inline_docs(endpoint=None), _doc_attachment("inline"), "q"
+        )
+    )
+    assert reply.text == "ok"
+    assert seen == ["/run"]
+
+
 # ── A2APassthrough ──
 
 

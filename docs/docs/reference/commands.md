@@ -141,6 +141,17 @@ List, create and check the orchestrators `hb test -t` runs on the local engine. 
 | `hb campaigns terminate` | _Deprecated_ — use `hb assessments terminate` |
 | `hb monitor` | Start, pause, or resume continuous monitoring |
 
+## SIEM
+
+See [Microsoft Sentinel](../integrations/sentinel.md) for the full guide.
+
+| Command | Description |
+|---|---|
+| `hb siem install azure` | Deploy the CISO dashboard into Microsoft Sentinel, wire the webhook, and verify the pipe |
+| `hb siem install azure --print-cloud-shell` | Print a paste-ready Azure Cloud Shell bundle instead of deploying locally |
+| `hb siem verify azure` | Re-check the connector pipe against an existing install (exit `2` if unverified) |
+| `hb siem uninstall azure` | Remove the resources this install created, the webhook, and the install API key |
+
 ## Configuration
 
 | Command | Description |

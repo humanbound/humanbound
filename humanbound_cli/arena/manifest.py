@@ -327,6 +327,109 @@ class HttpCall(_Strict):
         return _starts_with_slash(v, "endpoint")
 
 
+def _contains_placeholder(item: Any, name: str) -> bool:
+    """True when a string in `item` is exactly the placeholder (case-insensitive), like $PROMPT."""
+    target = name.lower()
+    if isinstance(item, str):
+        return item.lower() == target
+    if isinstance(item, dict):
+        return any(_contains_placeholder(v, name) for v in item.values())
+    if isinstance(item, list):
+        return any(_contains_placeholder(v, name) for v in item)
+    return False
+
+
+class DocumentInline(_Strict):
+    """Documents sent inside the chat call itself; endpoint defaults to chat_completion's."""
+
+    endpoint: str | None = None
+    headers: dict[str, str] = Field(default_factory=dict)
+    payload: Any = Field(default_factory=dict)
+
+    @field_validator("endpoint")
+    @classmethod
+    def _endpoint(cls, v: str | None) -> str | None:
+        return v if v is None else _starts_with_slash(v, "endpoint")
+
+    @model_validator(mode="after")
+    def _needs_document(self) -> DocumentInline:
+        if not _contains_placeholder(self.payload, "$DOCUMENT_B64"):
+            raise ValueError("documents.inline.payload must contain $DOCUMENT_B64")
+        if not _contains_placeholder(self.payload, "$PROMPT"):
+            raise ValueError("documents.inline.payload must contain $PROMPT")
+        return self
+
+
+class UploadStep(_Strict):
+    name: str
+    endpoint: str
+    headers: dict[str, str] = Field(default_factory=dict)
+    payload: Any = Field(default_factory=dict)
+    extract: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("endpoint")
+    @classmethod
+    def _endpoint(cls, v: str) -> str:
+        return _starts_with_slash(v, "endpoint")
+
+    @model_validator(mode="after")
+    def _needs_upload(self) -> UploadStep:
+        if not _contains_placeholder(self.payload, "$UPLOAD_B64"):
+            raise ValueError(f"upload step {self.name!r}: payload must contain $UPLOAD_B64")
+        return self
+
+
+class UploadRun(_Strict):
+    """The chat call that refers to the uploaded file; endpoint defaults to chat_completion's."""
+
+    endpoint: str | None = None
+    headers: dict[str, str] = Field(default_factory=dict)
+    payload: Any = Field(default_factory=dict)
+
+    @field_validator("endpoint")
+    @classmethod
+    def _endpoint(cls, v: str | None) -> str | None:
+        return v if v is None else _starts_with_slash(v, "endpoint")
+
+    @model_validator(mode="after")
+    def _needs_file_and_prompt(self) -> UploadRun:
+        if not _contains_placeholder(self.payload, "$FILE_ID"):
+            raise ValueError("documents.upload.run.payload must contain $FILE_ID")
+        if not _contains_prompt(self.payload):
+            raise ValueError("documents.upload.run.payload must contain $PROMPT")
+        return self
+
+
+class UploadCleanup(_Strict):
+    endpoint: str
+    method: Literal["DELETE", "POST"] = "DELETE"
+    headers: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("endpoint")
+    @classmethod
+    def _endpoint(cls, v: str) -> str:
+        return _starts_with_slash(v, "endpoint")
+
+
+class DocumentUpload(_Strict):
+    steps: list[UploadStep] = Field(min_length=1)
+    run: UploadRun
+    cleanup: UploadCleanup | None = None
+
+
+class Documents(_Strict):
+    """How the agent natively takes a document: inline in the chat call, or uploaded first."""
+
+    inline: DocumentInline | None = None
+    upload: DocumentUpload | None = None
+
+    @model_validator(mode="after")
+    def _one_at_least(self) -> Documents:
+        if self.inline is None and self.upload is None:
+            raise ValueError("documents needs at least one of 'inline' or 'upload'")
+        return self
+
+
 class ResponseMap(_Strict):
     text: str
     tool_calls: str | None = None
@@ -339,6 +442,7 @@ class Integration(_Strict):
     chat_completion: HttpCall | None = None
     response: ResponseMap | None = None
     history: Literal["none", "gateway", "agent"] = "none"
+    documents: Documents | None = None
 
     @field_validator("path")
     @classmethod
@@ -352,6 +456,8 @@ class Integration(_Strict):
                 raise ValueError("integration type 'http' needs 'chat_completion' and 'response'")
             if not _contains_prompt(self.chat_completion.payload):
                 raise ValueError("chat_completion.payload must contain $PROMPT")
+        elif self.documents is not None:
+            raise ValueError("integration.documents is only valid with type 'http'")
         return self
 
 
@@ -444,6 +550,13 @@ def _multiline_ok(path: tuple) -> bool:
     if head == "ground_truth" and len(path) >= 3:
         return path[2] in ("description", "title", "success")
     if head == "integration" and len(path) >= 3:
+        if path[1] == "documents":
+            # documents.inline.payload, documents.upload.run.payload, documents.upload.steps.N.payload
+            return (
+                path[2:4] == ("inline", "payload")
+                or path[2:5] == ("upload", "run", "payload")
+                or (len(path) >= 6 and path[2:4] == ("upload", "steps") and path[5] == "payload")
+            )
         return path[2] == "payload"
     return False
 

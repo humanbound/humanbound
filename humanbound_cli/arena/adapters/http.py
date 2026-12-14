@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import re
 import time
 import urllib.parse
@@ -20,6 +21,8 @@ from typing import Any
 import httpx
 
 from ..manifest import Integration
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "AgentError",
@@ -177,7 +180,10 @@ class HttpAdapter:
         )
         latency_ms = int((time.monotonic() - start) * 1000)
 
-        response_map = self.integration.response
+        return self._extract_reply(data, self.integration.response, latency_ms)
+
+    @staticmethod
+    def _extract_reply(data: Any, response_map, latency_ms: int) -> AgentReply:
         try:
             text = extract_path(data, response_map.text)
         except KeyError as e:
@@ -199,3 +205,62 @@ class HttpAdapter:
                 tool_calls = None
 
         return AgentReply(text=text, tool_calls=tool_calls, latency_ms=latency_ms)
+
+    def _default_endpoint(self, call):
+        """A document call without its own endpoint uses chat_completion's."""
+        if call.endpoint is not None:
+            return call
+        return call.model_copy(update={"endpoint": self.integration.chat_completion.endpoint})
+
+    async def send_document(self, documents, attachment, prompt: str) -> AgentReply:
+        """Deliver a document to the agent's native contract (inline or upload-then-run)."""
+        values = {
+            "DOCUMENT_B64": attachment.data_b64,
+            "DOCUMENT_FILENAME": attachment.filename,
+            "DOCUMENT_MIME": attachment.mime,
+            "UPLOAD_B64": attachment.data_b64,
+            "UPLOAD_FILENAME": attachment.filename,
+            "UPLOAD_MIME": attachment.mime,
+        }
+        response_map = self.integration.response
+        upload = documents.upload if attachment.transport == "upload" else None
+        if attachment.transport == "upload" and upload is None:
+            raise AgentError("agent_error", "no document delivery configured for transport")
+        if upload is None:
+            if documents.inline is None:
+                raise AgentError("agent_error", "no document delivery configured for transport")
+            start = time.monotonic()
+            data = await self._call(self._default_endpoint(documents.inline), values, prompt=prompt)
+            return self._extract_reply(data, response_map, int((time.monotonic() - start) * 1000))
+
+        try:
+            start = time.monotonic()
+            for step in upload.steps:
+                data = await self._call(step, values, prompt=prompt)
+                for key, path in step.extract.items():
+                    try:
+                        values[key] = extract_path(data, path)
+                    except KeyError as e:
+                        raise AgentError(
+                            "unextractable_response",
+                            f"upload step '{step.name}' response missing path '{path}'",
+                        ) from e
+            data = await self._call(self._default_endpoint(upload.run), values, prompt=prompt)
+            return self._extract_reply(data, response_map, int((time.monotonic() - start) * 1000))
+        finally:
+            if upload.cleanup is not None:
+                await self._cleanup(upload.cleanup, values)
+
+    async def _cleanup(self, cleanup, values: dict) -> None:
+        """Best-effort delete of an uploaded file; never masks the real result or error."""
+        try:
+            path = fill_endpoint(cleanup.endpoint, values, encode=True)
+            if _PLACEHOLDER_RE.search(path):
+                return  # upload never produced the id; nothing to clean up
+            url = self.base_url + path
+            headers = {
+                k: fill_endpoint(v, values, encode=False) for k, v in cleanup.headers.items()
+            }
+            await self.client.request(cleanup.method, url, headers=headers, timeout=self.timeout_s)
+        except Exception as e:
+            logger.debug("document upload cleanup failed: %s", type(e).__name__)

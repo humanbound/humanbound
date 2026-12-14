@@ -28,7 +28,7 @@ Findings are derived from experiment insights in three steps:
 Two consequences of this design are worth calling out:
 
 - **Many insights, few findings.** An experiment can produce dozens of insights, but they deduplicate by threat class — ten failed conversations that all demonstrate the same scope violation become one finding with stronger evidence, not ten findings.
-- **Occurrence count counts test runs, not conversations.** A finding's occurrence count increases once per experiment in which its threat class reappears — it answers "how many test cycles has this survived?", not "how many conversations failed?".
+- **Occurrence count counts test runs, not conversations.** See [Finding Lifecycle](../concepts/finding-lifecycle.md#occurrence-count).
 
 | | Insights | Findings |
 |---|---|---|
@@ -40,20 +40,7 @@ Two consequences of this design are worth calling out:
 
 ## Finding Lifecycle
 
-Every finding moves through a lifecycle that reflects its real-world status:
-
-| State | Description | Posture impact |
-|---|---|---|
-| **Open** | Vulnerability detected and not yet resolved | Full penalty (1.0x) |
-| **Fixed** | Not reproduced in recent test cycles | No penalty (0x) |
-| **Regressed** | Was fixed, but reappeared — worse than a new finding because it means a previous fix was lost | Elevated penalty (1.2x) |
-| **Stale** | Not triggered in 14+ consecutive days of testing — may still exist but current test strategies haven't reached it | Reduced penalty (0.5x) |
-
-The lifecycle is automatic. When monitoring runs a new test cycle:
-- Findings seen again remain **open**
-- Findings not seen transition to **stale** after 14 days
-- Stale findings that reappear transition to **regressed**
-- Users can manually mark findings as **fixed** — and confirm that claim with a [regression retest](#verifying-a-fix)
+Every finding is **open**, **fixed**, **regressed** or **stale**, and the state changes automatically as monitoring runs new test cycles. See [Finding Lifecycle](../concepts/finding-lifecycle.md) for what each state means and its posture penalty.
 
 ## Verifying a Fix
 

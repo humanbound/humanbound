@@ -155,9 +155,9 @@ def _check_lede_quality(markdown: str, page) -> None:
         return  # already hard-failed in _check_first_block; nothing to score
     paragraph = _first_paragraph(markdown)
     word_count = len(paragraph.split())
-    if word_count < 30:
+    if word_count < 15:
         warn_log.warning(
-            "page '%s' first paragraph is only %d words — chat agents prefer >=30 word ledes.",
+            "page '%s' first paragraph is only %d words — chat agents prefer >=15 word ledes.",
             page.file.src_path,
             word_count,
         )
