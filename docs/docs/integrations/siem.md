@@ -29,7 +29,7 @@ Webhooks are configured at the organisation level. Each webhook specifies a deli
 
 ### Event Types
 
-The platform emits 14 event types:
+The platform emits these event types:
 
 | Event | Description |
 |---|---|
@@ -47,6 +47,7 @@ The platform emits 14 event types:
 | `ascam.resumed` | Continuous monitoring resumed for a project. |
 | `quality.degraded` | Quality score dropped below threshold. |
 | `quality.regression` | Previously fixed quality issue has reappeared. |
+| `firewall.verdict` | Firewall decision on live agent traffic (pass, block or review). |
 
 ### Payload Structure
 

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Firewall decisions in Sentinel.** `hb siem install azure` subscribes its
+  webhook to `firewall.verdict`, which fills the dashboard's AI Firewall tiles.
+  Re-run the install to update an existing webhook.
+
 ## [2.17.0] — 2026-12-10
 
 ### Added
@@ -119,7 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   points to `hb connect`.
 - Docs: same fixes in the auth, collaboration, quick start and command
   reference pages, plus `hb providers remove` -> `delete`,
-  `hb members remove` -> `delete` and `hb webhooks create` -> `add`.
+  `hb members remove` -> `delete` and `hb webhooks add` -> `add`.
 
 ## [2.14.0] — 2026-10-30
 

@@ -19,6 +19,7 @@ SIEM_EVENT_TYPES: list[str] = [
     "drift.detected",
     "campaign.completed",
     "ascam.phase_changed",
+    "firewall.verdict",
 ]
 
 INSTALL_API_KEY_NAME = "Humanbound Sentinel SIEM install"
