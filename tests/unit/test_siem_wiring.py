@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from humanbound_cli.commands.webhooks import ALL_EVENT_TYPES
+from humanbound_cli.commands.webhooks import ALL_EVENT_TYPES, EXPLICIT_ONLY_EVENT_TYPES
 from humanbound_cli.siem.azure import wiring
 from humanbound_cli.siem.azure.wiring import SIEM_EVENT_TYPES
 
@@ -60,4 +60,13 @@ def test_upsert_updates_when_url_matches():
 
 def test_siem_event_types_are_valid_platform_events():
     assert SIEM_EVENT_TYPES
-    assert set(SIEM_EVENT_TYPES).issubset(set(ALL_EVENT_TYPES))
+    assert set(SIEM_EVENT_TYPES).issubset(set(ALL_EVENT_TYPES) | set(EXPLICIT_ONLY_EVENT_TYPES))
+
+
+def test_siem_install_subscribes_to_firewall_verdicts():
+    assert "firewall.verdict" in SIEM_EVENT_TYPES
+
+
+def test_firewall_verdict_is_not_a_default_webhook_event():
+    assert "firewall.verdict" in EXPLICIT_ONLY_EVENT_TYPES
+    assert "firewall.verdict" not in ALL_EVENT_TYPES
