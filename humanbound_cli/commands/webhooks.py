@@ -25,6 +25,9 @@ ALL_EVENT_TYPES = [
     "ascam.phase_changed",
     "ascam.paused",
     "ascam.resumed",
+    "policy.applied",
+    "policy.reverted",
+    "capabilities.changed",
 ]
 
 # Sent only when listed with --events: one event per firewall decision is too much for a default.
@@ -63,7 +66,8 @@ def webhooks_group(ctx, as_json: bool):
     Supported event types (the default for hb webhooks add):
       finding.created, finding.regressed, posture.grade_changed,
       drift.detected, campaign.completed, ascam.phase_changed,
-      ascam.paused, ascam.resumed
+      ascam.paused, ascam.resumed, policy.applied, policy.reverted,
+      capabilities.changed
 
     \b
     Also supported, only when listed in --events (high volume):
