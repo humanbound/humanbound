@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Firewall decisions in Sentinel.** `hb siem install azure` subscribes its
   webhook to `firewall.verdict`, which fills the dashboard's AI Firewall tiles.
   Re-run the install to update an existing webhook.
+- **Policy changes in Sentinel.** `hb siem install azure` and
+  `hb webhooks add` also subscribe to `policy.applied` and `policy.reverted`.
+- `hb webhooks add` also subscribes to `capabilities.changed` by default.
 
 ## [2.17.0] — 2026-12-10
 
