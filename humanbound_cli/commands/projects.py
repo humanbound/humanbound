@@ -215,7 +215,7 @@ def show_project(project_id: str):
 @click.option("--description", help="New project description")
 @click.option(
     "--capabilities",
-    help="Set scope.capabilities (e.g. 'tools=on,memory=off'). Supports 'all=on/off' shorthand.",
+    help="Set scope.capabilities (e.g. 'tools=on,memory=off' or 'document_ingestion=pdf,docx'). Supports 'all=on/off' shorthand.",
 )
 @click.option("--yes", "-y", is_flag=True, help="Skip dataset-archive confirmation")
 def update_project(project_id: str, name: str, description: str, capabilities: str, yes: bool):
