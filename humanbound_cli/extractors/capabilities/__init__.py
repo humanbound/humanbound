@@ -12,10 +12,22 @@ Results feed scope.capabilities on the project (per BE PR #34).
 """
 
 from .scanner import scan_capabilities
-from .types import CAPABILITY_KEYS, CapabilityEvidence, CapabilityScanResult
+from .types import (
+    CAPABILITY_KEYS,
+    DECLARED_ONLY_KEYS,
+    DOCUMENT_FORMATS,
+    CapabilityEvidence,
+    CapabilityScanResult,
+    normalize_declared_capabilities,
+    normalize_document_formats,
+)
 
 __all__ = [
     "CAPABILITY_KEYS",
+    "DECLARED_ONLY_KEYS",
+    "DOCUMENT_FORMATS",
+    "normalize_declared_capabilities",
+    "normalize_document_formats",
     "CapabilityEvidence",
     "CapabilityScanResult",
     "scan_capabilities",

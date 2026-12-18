@@ -180,6 +180,18 @@ def test_parse_payload_passes_through_empty_string(bot):
     assert found is False
 
 
+def test_parse_payload_unbound_document_slots_are_empty_other_keys_null(bot):
+    # A bot-config shared with the platform's document test must not send null locally.
+    payload = {
+        "doc": "$DOCUMENT_TEXT",
+        "file": {"data": "$DOCUMENT_B64"},
+        "file_id": "$FILE_ID",
+        "x": "$missing",
+    }
+    out, _ = bot._Bot__parse_payload_item(payload, {}, u_prompt="")
+    assert out == {"doc": "", "file": {"data": ""}, "file_id": "", "x": None}
+
+
 def test_prepare_headers_allows_empty_value(bot):
     # Empty header values (e.g. an optional meta header left blank) must not crash.
     out = bot._Bot__prepare_headers({"x-optional-meta": ""}, {})
