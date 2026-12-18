@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.18.0] — 2026-12-18
+
 ### Added
 - **Firewall decisions in Sentinel.** `hb siem install azure` subscribes its
   webhook to `firewall.verdict`, which fills the dashboard's AI Firewall tiles.
