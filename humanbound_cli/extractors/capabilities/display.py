@@ -10,7 +10,7 @@ from typing import Optional
 
 import click
 
-from .types import CAPABILITY_KEYS, CapabilityScanResult
+from .types import CAPABILITY_KEYS, DECLARED_ONLY_KEYS, CapabilityScanResult
 
 _MAX_EVIDENCE_PER_CAPABILITY = 3
 
@@ -46,19 +46,22 @@ def print_detected_capabilities(result: CapabilityScanResult, console) -> None:
     console.print(Panel("\n".join(parts), title="Detected capabilities", border_style="blue"))
 
 
-def print_declared_capabilities(capabilities: dict[str, bool], console, source: str) -> None:
+def print_declared_capabilities(capabilities: dict, console, source: str) -> None:
     """Print explicitly declared capability values in the detected-panel style.
 
-    Only keys present in `capabilities` are shown — a declaration may be partial.
+    Only keys present in `capabilities` are shown — a declaration may be partial. A
+    `document_ingestion` format list is listed after the key.
     """
     from rich.panel import Panel
 
     parts = []
-    for cap in CAPABILITY_KEYS:
+    for cap in CAPABILITY_KEYS + DECLARED_ONLY_KEYS:
         if cap not in capabilities:
             continue
-        marker = "[green]✓[/green]" if capabilities[cap] else "[dim]✗[/dim]"
-        parts.append(f"{marker} {cap}")
+        value = capabilities[cap]
+        marker = "[green]✓[/green]" if value else "[dim]✗[/dim]"
+        formats = f" [dim]({', '.join(value)})[/dim]" if isinstance(value, list) and value else ""
+        parts.append(f"{marker} {cap}{formats}")
 
     console.print(
         Panel(

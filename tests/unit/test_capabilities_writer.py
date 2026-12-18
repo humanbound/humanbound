@@ -47,6 +47,8 @@ def test_diff_returns_sorted_tuples_for_each_key():
     new = {"tools": True, "memory": True, "inter_agent": False, "reasoning_model": False}
     diff = diff_capabilities(old, new)
     assert diff == [
+        ("code_exec", False, False),
+        ("document_ingestion", [], []),
         ("inter_agent", False, False),
         ("memory", True, True),
         ("reasoning_model", False, False),
@@ -99,6 +101,29 @@ def test_write_capabilities_happy_path(fake_client):
     assert (
         payload["scope"]["overall_business_scope"] == "Customer support agent for flight bookings"
     )
+
+
+def test_write_capabilities_declared_only_key_is_not_a_no_op(fake_client):
+    console = Console(record=True)
+    result = write_capabilities(
+        fake_client, "p1", override={"document_ingestion": ["pdf"]}, yes=True, console=console
+    )
+    assert result.no_op is False
+    payload = fake_client.update_project.call_args.args[1]
+    assert payload["scope"]["capabilities"]["document_ingestion"] == ["pdf"]
+
+
+def test_diff_compares_document_formats_not_truthiness():
+    diff = diff_capabilities(
+        {"document_ingestion": ["pdf"]}, {"document_ingestion": ["pdf", "docx"]}
+    )
+    assert ("document_ingestion", ["pdf"], ["pdf", "docx"]) in diff
+
+
+def test_diff_reads_legacy_boolean_as_every_format():
+    every = ["text", "pdf", "docx", "xlsx", "pptx"]
+    diff = diff_capabilities({"document_ingestion": True}, {"document_ingestion": every})
+    assert ("document_ingestion", every, every) in diff
 
 
 def test_write_capabilities_no_op_skips_put(fake_client):

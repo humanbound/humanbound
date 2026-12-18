@@ -48,6 +48,9 @@ The platform emits these event types:
 | `quality.degraded` | Quality score dropped below threshold. |
 | `quality.regression` | Previously fixed quality issue has reappeared. |
 | `firewall.verdict` | Firewall decision on live agent traffic (pass, block or review). |
+| `policy.applied` | Policy revision applied automatically. Medium if it loosened the policy. |
+| `policy.reverted` | Automatically applied policy revision reverted by a user. |
+| `capabilities.changed` | Declared agent capabilities changed (e.g., tools enabled). |
 
 ### Payload Structure
 
