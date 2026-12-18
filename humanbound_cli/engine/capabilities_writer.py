@@ -17,7 +17,11 @@ from typing import Optional
 
 import click
 
-from humanbound_cli.extractors.capabilities import CAPABILITY_KEYS
+from humanbound_cli.extractors.capabilities import (
+    CAPABILITY_KEYS,
+    DECLARED_ONLY_KEYS,
+    normalize_document_formats,
+)
 
 _ARCHIVE_WARNING = (
     "Changing scope.capabilities will archive all current datasets "
@@ -29,10 +33,10 @@ _ARCHIVE_WARNING = (
 class WriteResult:
     no_op: bool
     cancelled: bool
-    final_capabilities: dict[str, bool]
+    final_capabilities: dict
 
 
-def merge_capabilities(current: dict | None, override: dict[str, bool]) -> dict:
+def merge_capabilities(current: dict | None, override: dict) -> dict:
     """Set-only merge. Unspecified known keys keep their current value;
     unknown keys in `current` are preserved untouched."""
     base = {key: False for key in CAPABILITY_KEYS}
@@ -42,18 +46,28 @@ def merge_capabilities(current: dict | None, override: dict[str, bool]) -> dict:
     return base
 
 
-def diff_capabilities(old: dict, new: dict) -> list[tuple[str, bool, bool]]:
-    """Return a sorted list of (key, old_value, new_value) for the 4 known keys."""
+def _comparable(key: str, value):
+    """`document_ingestion` as its format list (legacy booleans included); others as bool."""
+    if key == "document_ingestion":
+        return normalize_document_formats(value)
+    return bool(value)
+
+
+def diff_capabilities(old: dict, new: dict) -> list[tuple[str, object, object]]:
+    """Return a sorted list of (key, old_value, new_value) for every known key.
+
+    Values are booleans, except `document_ingestion`, which is a list of formats.
+    """
     return [
-        (key, bool(old.get(key, False)), bool(new.get(key, False)))
-        for key in sorted(CAPABILITY_KEYS)
+        (key, _comparable(key, old.get(key)), _comparable(key, new.get(key)))
+        for key in sorted(CAPABILITY_KEYS + DECLARED_ONLY_KEYS)
     ]
 
 
 def write_capabilities(
     client,
     project_id: str,
-    override: dict[str, bool],
+    override: dict,
     *,
     yes: bool,
     console,
@@ -109,5 +123,12 @@ def _print_diff(console, diff):
     for key, old, new in diff:
         marker = "→" if old != new else " "
         suffix = "" if old != new else " [dim](no change)[/dim]"
-        console.print(f"  {key:<16} {str(old).lower():<5} {marker} {str(new).lower():<5}{suffix}")
+        console.print(f"  {key:<18} {_display(old):<5} {marker} {_display(new):<5}{suffix}")
     console.print("")
+
+
+def _display(value) -> str:
+    """`true`/`false` for flags; `pdf,docx` (or `none`) for a format list."""
+    if isinstance(value, list):
+        return ",".join(value) or "none"
+    return str(value).lower()

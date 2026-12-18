@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .extractors.capabilities import CAPABILITY_KEYS
+from .extractors.capabilities import CAPABILITY_KEYS, normalize_declared_capabilities
 
 
 def load_scope_file(path: str) -> dict:
@@ -35,17 +35,7 @@ def load_scope_file(path: str) -> dict:
 
     capabilities = raw.get("capabilities") if isinstance(raw, dict) else None
     if capabilities is not None:
-        if not isinstance(capabilities, dict):
-            raise ValueError(
-                "'capabilities' in the scope file must be a mapping of name: true|false"
-            )
-        unknown = sorted(set(capabilities) - set(CAPABILITY_KEYS))
-        if unknown:
-            raise ValueError(
-                f"Unknown capability key(s) in the scope file: {', '.join(unknown)}. "
-                f"Valid: {', '.join(CAPABILITY_KEYS)}"
-            )
-        scope["capabilities"] = dict(capabilities)
+        scope["capabilities"] = normalize_declared_capabilities(capabilities, "Scope file")
     return scope
 
 

@@ -14,6 +14,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Policy changes in Sentinel.** `hb siem install azure` and
   `hb webhooks add` also subscribe to `policy.applied` and `policy.reverted`.
 - `hb webhooks add` also subscribes to `capabilities.changed` by default.
+- **`--capabilities` and scope files accept `document_ingestion` and
+  `code_exec`.** The platform's document tests need `document_ingestion`, which
+  the CLI used to reject as an unknown key. `document_ingestion` takes the
+  document formats the agent reads (`text`, `pdf`, `docx`, `xlsx`, `pptx`):
+  `--capabilities document_ingestion=pdf,docx`, `=on` for every format, `=off`
+  for none; a scope file takes a list or `true`/`false`. `code_exec` is
+  `on`/`off`. Both are declared-only: `all=on` still sets only `tools`,
+  `memory`, `inter_agent` and `reasoning_model`.
+
+### Fixed
+- **Local runs send `""` for document placeholders, not `null`.** A
+  `bot-config.json` with `$DOCUMENT_TEXT`, `$DOCUMENT_B64` or a `$FILE_*`
+  upload value (for the platform's document test) made every local test send
+  `null` there, which agents with a required string field reject. Local runs
+  now send `""`, as the platform does.
+
+### Documentation
+- **Agent Configuration documents how the platform delivers documents**: the
+  `$DOCUMENT_*` placeholders for documents sent in the chat payload, and the
+  `document_upload` block (`$UPLOAD_*`, `$FILE_*`) for agents that take files
+  through a separate upload endpoint, plus how to run the indirect prompt
+  injection test. The Projects page lists the two new capability keys and the
+  document formats.
 
 ## [2.17.0] — 2026-12-10
 
