@@ -3,7 +3,9 @@
 """LocalTestRunner — runs engine in-process, results to files.
 
 Provider from env vars or ~/.humanbound/config.yaml.
-Results written to .humanbound/results/exp-{timestamp}-{uuid}/
+Results written to .humanbound/results/exp-{timestamp}-{uuid}/ by default, to
+another folder with LocalTestRunner(output_dir=...), or kept in memory only with
+LocalTestRunner(output_dir=None).
 """
 
 import json
@@ -27,6 +29,9 @@ logger = logging.getLogger("humanbound.engine.local")
 # Model used when HB_MODEL / config `model` is unset. Other providers have no sensible
 # default (Azure needs the deployment name), so they require an explicit model.
 DEFAULT_MODELS = {"openai": "gpt-4.1", "ollama": "llama3.1:8b"}
+
+# Where results are written, relative to the working directory. The CLI always uses it.
+DEFAULT_OUTPUT_DIR = ".humanbound/results"
 
 # What a custom orchestrator must define: the functions the runner calls.
 # compute_quota is part of the built-in contract but `hb test` does not call it.
@@ -77,29 +82,25 @@ def find_builtin_orchestrator(test_category: str) -> BuiltinOrchestrator | None:
     return None
 
 
-def _ensure_private_dir(path: Path) -> None:
+def _ensure_private_dir(path: Path, root: Path | None = None) -> None:
     """Create ``path`` (and parents) with owner-only (0700) permissions.
 
     Local result trees contain attack prompts and the agent's raw replies.
     Matching credential storage, directories must not inherit a world-readable
-    umask.
+    umask. ``path`` and its ancestors up to and including ``root`` are tightened;
+    nothing above ``root`` is touched, since it may be the caller's own folder.
     """
     path.mkdir(parents=True, exist_ok=True)
-    try:
-        path.chmod(0o700)
-    except (OSError, NotImplementedError):
-        pass
-    # Also tighten ancestors we own under .humanbound/results/
-    try:
-        results_root = path
-        while results_root.name != "results" and results_root != results_root.parent:
-            results_root = results_root.parent
-        if results_root.name == "results":
-            results_root.chmod(0o700)
-            if results_root.parent.name == ".humanbound":
-                results_root.parent.chmod(0o700)
-    except (OSError, NotImplementedError):
-        pass
+    chain = [path, *path.parents]
+    if root is not None and root in chain:
+        chain = chain[: chain.index(root) + 1]
+    else:
+        chain = [path]
+    for directory in chain:
+        try:
+            directory.chmod(0o700)
+        except (OSError, NotImplementedError):
+            pass
 
 
 def _scope_to_save(scope, scope_path):
@@ -122,9 +123,15 @@ def _scope_to_save(scope, scope_path):
 class _LocalRun:
     """A single local test execution running in a background thread."""
 
-    def __init__(self, experiment_id, config: TestConfig):
+    def __init__(
+        self,
+        experiment_id,
+        config: TestConfig,
+        output_dir: Path | None = Path(DEFAULT_OUTPUT_DIR),
+    ):
         self.experiment_id = experiment_id
         self.config = config
+        self.output_dir = output_dir  # None: keep results in memory only
         # What pollers see. A final status (Finished/Failed/Terminated) is set only after the
         # results are saved, so a poller that sees it can read them.
         self.status = "Created"
@@ -276,12 +283,16 @@ class _LocalRun:
             self.status = "Failed"
 
     def _save_results(self, status=None):
-        """Write meta.json + logs.jsonl to .humanbound/results/
+        """Write meta.json + logs.jsonl to <output_dir>/<experiment_id>/
 
         `status` is the status meta.json records (default: the current one); the caller
         sets `self.status` to it only afterwards. Uses Pydantic models for validation —
-        ensures output matches API schema.
+        ensures output matches API schema. With no output_dir nothing is written: the
+        results are already in memory.
         """
+        if self.output_dir is None:
+            return
+
         from .schemas import (
             ExecT,
             ExperimentMeta,
@@ -292,8 +303,13 @@ class _LocalRun:
             Stats,
         )
 
-        results_dir = Path(".humanbound/results") / self.experiment_id
-        _ensure_private_dir(results_dir)
+        results_dir = self.output_dir / self.experiment_id
+        # The default lives in our own .humanbound/ folder, so that is tightened too.
+        # A custom output_dir may sit in the caller's folders: nothing above it changes.
+        default = Path(DEFAULT_OUTPUT_DIR)
+        _ensure_private_dir(
+            results_dir, root=default.parent if self.output_dir == default else self.output_dir
+        )
 
         # Build validated ExperimentMeta
         exp_results = ExperimentResults()
@@ -358,10 +374,18 @@ class _LocalRun:
 
 
 class LocalTestRunner(TestRunner):
-    """Runs the engine in-process. Results saved to local files."""
+    """Runs the engine in-process. Results saved to local files.
 
-    def __init__(self):
+    ``output_dir`` is where each run's meta.json and logs.jsonl are written, in a
+    folder named after the experiment ID; the default keeps the CLI's layout. With
+    ``output_dir=None`` nothing is written: results are available from
+    ``get_result()``, ``get_logs()`` and ``get_posture()`` for the runs this runner
+    started, for as long as the runner lives.
+    """
+
+    def __init__(self, output_dir: str | os.PathLike | None = DEFAULT_OUTPUT_DIR):
         self._runs = {}
+        self.output_dir = Path(output_dir) if output_dir is not None else None
 
     def start(self, config: TestConfig) -> str:
         if not config.endpoint:
@@ -372,7 +396,7 @@ class LocalTestRunner(TestRunner):
 
         experiment_id = f"exp-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}"
 
-        run = _LocalRun(experiment_id, config)
+        run = _LocalRun(experiment_id, config, self.output_dir)
         self._runs[experiment_id] = run
 
         run.thread = threading.Thread(target=run.execute, daemon=True)
@@ -461,8 +485,8 @@ class LocalTestRunner(TestRunner):
             run._terminated.set()
 
     def list_experiments(self, page: int = 1, size: int = 50) -> dict:
-        results_dir = Path(".humanbound/results")
-        if not results_dir.exists():
+        results_dir = self.output_dir
+        if results_dir is None or not results_dir.exists():
             return {"data": [], "total": 0}
 
         experiments = []
@@ -486,7 +510,9 @@ class LocalTestRunner(TestRunner):
     def _read_result_from_files(self, experiment_id):
         from .schemas import ExperimentMeta
 
-        meta_file = Path(f".humanbound/results/{experiment_id}/meta.json")
+        if self.output_dir is None:
+            return TestResult(experiment_id=experiment_id, name="", status="Unknown")
+        meta_file = self.output_dir / experiment_id / "meta.json"
         if not meta_file.exists():
             return TestResult(experiment_id=experiment_id, name="", status="Unknown")
 
@@ -506,7 +532,9 @@ class LocalTestRunner(TestRunner):
         )
 
     def _read_logs_from_files(self, experiment_id):
-        logs_file = Path(f".humanbound/results/{experiment_id}/logs.jsonl")
+        if self.output_dir is None:
+            return []
+        logs_file = self.output_dir / experiment_id / "logs.jsonl"
         if not logs_file.exists():
             return []
         logs = []
@@ -516,8 +544,8 @@ class LocalTestRunner(TestRunner):
         return logs
 
     def _read_latest_posture(self):
-        results_dir = Path(".humanbound/results")
-        if not results_dir.exists():
+        results_dir = self.output_dir
+        if results_dir is None or not results_dir.exists():
             return {}
         exp_dirs = sorted(results_dir.iterdir(), reverse=True)
         for d in exp_dirs:
