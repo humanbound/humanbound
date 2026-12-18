@@ -449,10 +449,35 @@ class TestLoadScopeFile:
         p = tmp_path / "scope.yaml"
         p.write_text(
             "business_scope: 'X'\npermitted: [a]\nrestricted: [b]\n"
-            "capabilities:\n  tools: true\n  memory: false\n"
+            "capabilities:\n  tools: true\n  memory: false\n  document_ingestion: true\n"
         )
         scope = _load_scope_file(str(p))
-        assert scope["capabilities"] == {"tools": True, "memory": False}
+        assert scope["capabilities"] == {
+            "tools": True,
+            "memory": False,
+            "document_ingestion": ["text", "pdf", "docx", "xlsx", "pptx"],
+        }
+
+    def test_capabilities_document_formats_list(self, tmp_path):
+        from humanbound_cli.commands.connect import _load_scope_file
+
+        p = tmp_path / "scope.yaml"
+        p.write_text(
+            "business_scope: 'X'\npermitted: [a]\nrestricted: [b]\n"
+            "capabilities:\n  document_ingestion: [docx, pdf]\n"
+        )
+        assert _load_scope_file(str(p))["capabilities"] == {"document_ingestion": ["pdf", "docx"]}
+
+    def test_capabilities_unknown_document_format_raises(self, tmp_path):
+        from humanbound_cli.commands.connect import _load_scope_file
+
+        p = tmp_path / "scope.yaml"
+        p.write_text(
+            "business_scope: 'X'\npermitted: [a]\nrestricted: [b]\n"
+            "capabilities:\n  document_ingestion: [csv]\n"
+        )
+        with pytest.raises(ValueError, match="Unsupported document format"):
+            _load_scope_file(str(p))
 
     def test_capabilities_absent_key_omitted(self, tmp_path):
         from humanbound_cli.commands.connect import _load_scope_file
