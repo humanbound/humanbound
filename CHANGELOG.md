@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Policy changes in Sentinel.** `hb siem install azure` and
   `hb webhooks add` also subscribe to `policy.applied` and `policy.reverted`.
 - `hb webhooks add` also subscribes to `capabilities.changed` by default.
+- **Guardrail policy loosened rule in Sentinel.** `hb siem install azure`
+  deploys a sixth analytic rule that opens an incident when an automatic policy
+  revision leaves an agent with fewer restricted or more permitted intents.
+  Re-run the install to add it to an existing workspace.
 - **`--capabilities` and scope files accept `document_ingestion` and
   `code_exec`.** The platform's document tests need `document_ingestion`, which
   the CLI used to reject as an unknown key. `document_ingestion` takes the
