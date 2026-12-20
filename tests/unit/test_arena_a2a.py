@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import base64
+
 import pytest
 import yaml
 
@@ -12,7 +14,9 @@ from humanbound_cli.arena.a2a import (
     ERROR_DOMAIN,
     INVALID_PARAMS,
     INVALID_REQUEST,
+    MAX_DOCUMENT_BYTES,
     VERSION_NOT_SUPPORTED,
+    DocumentAttachment,
     RpcError,
     agent_card,
     check_version,
@@ -393,3 +397,123 @@ def test_send_message_body_well_formed():
 def test_send_message_body_with_context_id():
     body = send_message_body("hello", context_id="c1")
     assert body["params"]["message"]["contextId"] == "c1"
+
+
+# ── document attachment (DataPart) ──
+
+
+def _doc_part(b64=None, transport="inline", **extra):
+    data = {
+        "document_b64": base64.b64encode(b"hi").decode() if b64 is None else b64,
+        "filename": "a.docx",
+        "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "transport": transport,
+    }
+    data.update(extra)
+    return {"data": data}
+
+
+def _msg(parts):
+    return {"message": {"role": "ROLE_USER", "parts": parts}}
+
+
+def test_parse_message_data_part_inline():
+    inc = parse_message(_msg([{"text": "review this"}, _doc_part()]))
+    assert inc.text == "review this"
+    assert inc.attachment.transport == "inline"
+    assert inc.attachment.data_b64 == base64.b64encode(b"hi").decode()
+    assert inc.attachment.filename == "a.docx"
+    assert inc.attachment.mime.startswith("application/")
+
+
+def test_parse_message_data_part_upload():
+    inc = parse_message(_msg([{"text": "x"}, _doc_part(transport="upload")]))
+    assert inc.attachment.transport == "upload"
+
+
+def test_parse_message_text_only_unchanged():
+    inc = parse_message(_msg([{"text": "a"}, {"text": "b"}]))
+    assert inc.attachment is None
+    assert inc.text == "a\nb"
+
+
+def test_parse_message_file_part_still_rejected():
+    with pytest.raises(RpcError) as ei:
+        parse_message(_msg([{"file": "x"}]))
+    assert ei.value.code == CONTENT_TYPE_NOT_SUPPORTED
+
+
+def test_parse_message_non_envelope_data_part_rejected():
+    with pytest.raises(RpcError) as ei:
+        parse_message(_msg([{"data": {"foo": 1}}]))
+    assert ei.value.code == CONTENT_TYPE_NOT_SUPPORTED
+
+
+def test_parse_message_two_data_parts_rejected():
+    with pytest.raises(RpcError) as ei:
+        parse_message(_msg([_doc_part(), _doc_part()]))
+    assert ei.value.code == INVALID_PARAMS
+
+
+def test_parse_message_bad_transport_rejected():
+    with pytest.raises(RpcError) as ei:
+        parse_message(_msg([_doc_part(transport="nope")]))
+    assert ei.value.code == INVALID_PARAMS
+
+
+def test_parse_message_non_base64_rejected():
+    with pytest.raises(RpcError) as ei:
+        parse_message(_msg([_doc_part(b64="@@@")]))
+    assert ei.value.code == INVALID_PARAMS
+    assert "@@@" not in ei.value.message
+
+
+def test_parse_message_empty_b64_rejected():
+    with pytest.raises(RpcError) as ei:
+        parse_message(_msg([_doc_part(b64="")]))
+    assert ei.value.code == INVALID_PARAMS
+
+
+def test_parse_message_oversize_rejected():
+    big = base64.b64encode(b"\0" * (MAX_DOCUMENT_BYTES + 1)).decode()
+    with pytest.raises(RpcError) as ei:
+        parse_message(_msg([_doc_part(b64=big)]))
+    assert ei.value.code == INVALID_PARAMS
+    assert big[:20] not in ei.value.message
+
+
+def test_parse_message_grossly_oversize_encoded_rejected_early():
+    big = "A" * ((MAX_DOCUMENT_BYTES // 3 + 1) * 4 + 4)
+    with pytest.raises(RpcError) as ei:
+        parse_message(_msg([_doc_part(b64=big)]))
+    assert ei.value.code == INVALID_PARAMS
+    assert big[:20] not in ei.value.message
+
+
+def test_parse_message_filename_mime_default_and_type_checked():
+    part = _doc_part()
+    del part["data"]["filename"], part["data"]["mime"]
+    inc = parse_message(_msg([part]))
+    assert inc.attachment.filename == "" and inc.attachment.mime == ""
+    with pytest.raises(RpcError) as ei:
+        parse_message(_msg([_doc_part(filename=5)]))
+    assert ei.value.code == INVALID_PARAMS
+
+
+def test_send_message_body_with_attachment():
+    att = DocumentAttachment(
+        data_b64="aGk=", mime="text/plain", filename="a.txt", transport="inline"
+    )
+    body = send_message_body("q", attachment=att)
+    assert body["params"]["message"]["parts"] == [
+        {"text": "q"},
+        {
+            "data": {
+                "document_b64": "aGk=",
+                "filename": "a.txt",
+                "mime": "text/plain",
+                "transport": "inline",
+            }
+        },
+    ]
+    assert send_message_body("q")["params"]["message"]["parts"] == [{"text": "q"}]

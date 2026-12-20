@@ -15,6 +15,9 @@ keywords:
 
 Humanbound delivers security events in real time to your SOC tooling. Every finding, posture change, drift detection, and ASCAM phase transition is emitted as a structured, HMAC-signed webhook event that any SIEM, ticketing system, or automation platform can consume.
 
+!!! tip "Microsoft Sentinel"
+    For Microsoft Sentinel, skip the manual webhook setup: `hb siem install azure` stands up the Humanbound CISO dashboard and wires the webhook for you in one command. See [Microsoft Sentinel](sentinel.md).
+
 ## Webhook Architecture
 
 Webhooks are configured at the organisation level. Each webhook specifies a delivery URL, a shared signing secret, and optional filters by event type or project. When a security event occurs, Humanbound:
@@ -26,7 +29,7 @@ Webhooks are configured at the organisation level. Each webhook specifies a deli
 
 ### Event Types
 
-The platform emits 14 event types:
+The platform emits these event types:
 
 | Event | Description |
 |---|---|
@@ -44,6 +47,10 @@ The platform emits 14 event types:
 | `ascam.resumed` | Continuous monitoring resumed for a project. |
 | `quality.degraded` | Quality score dropped below threshold. |
 | `quality.regression` | Previously fixed quality issue has reappeared. |
+| `firewall.verdict` | Firewall decision on live agent traffic (pass, block or review). |
+| `policy.applied` | Policy revision applied automatically. Medium if it loosened the policy. |
+| `policy.reverted` | Automatically applied policy revision reverted by a user. |
+| `capabilities.changed` | Declared agent capabilities changed (e.g., tools enabled). |
 
 ### Payload Structure
 

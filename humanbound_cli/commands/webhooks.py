@@ -25,6 +25,14 @@ ALL_EVENT_TYPES = [
     "ascam.phase_changed",
     "ascam.paused",
     "ascam.resumed",
+    "policy.applied",
+    "policy.reverted",
+    "capabilities.changed",
+]
+
+# Sent only when listed with --events: one event per firewall decision is too much for a default.
+EXPLICIT_ONLY_EVENT_TYPES = [
+    "firewall.verdict",
 ]
 
 
@@ -55,10 +63,15 @@ def webhooks_group(ctx, as_json: bool):
     Without a subcommand, lists all webhooks for the current organisation.
 
     \b
-    Supported event types:
+    Supported event types (the default for hb webhooks add):
       finding.created, finding.regressed, posture.grade_changed,
       drift.detected, campaign.completed, ascam.phase_changed,
-      ascam.paused, ascam.resumed
+      ascam.paused, ascam.resumed, policy.applied, policy.reverted,
+      capabilities.changed
+
+    \b
+    Also supported, only when listed in --events (high volume):
+      firewall.verdict, one event per firewall decision
     """
     if ctx.invoked_subcommand is not None:
         return
@@ -117,7 +130,11 @@ def webhooks_group(ctx, as_json: bool):
 @click.option("--url", required=True, help="Webhook endpoint URL (HTTPS)")
 @click.option("--name", default="Untitled Webhook", help="Display name")
 @click.option("--secret", default=None, help="Signing secret (auto-generated if omitted)")
-@click.option("--events", default=None, help="Comma-separated event types (default: all)")
+@click.option(
+    "--events",
+    default=None,
+    help="Comma-separated event types (default: every supported type except firewall.verdict)",
+)
 def add(url: str, name: str, secret: str, events: str):
     """Create a new webhook.
 

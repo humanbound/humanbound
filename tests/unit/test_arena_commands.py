@@ -262,6 +262,38 @@ def test_validate_compose_tag_images_have_no_warning(arena_env, tmp_path):
     assert "WARNING" not in result.output
 
 
+_DOCUMENTS = {
+    "inline": {"payload": {"prompt": "$PROMPT", "doc": "$DOCUMENT_B64"}},
+    "upload": {
+        "steps": [
+            {
+                "name": "up",
+                "endpoint": "/files",
+                "payload": {"d": "$UPLOAD_B64"},
+                "extract": {"FILE_ID": "id"},
+            }
+        ],
+        "run": {"payload": {"prompt": "$PROMPT", "file": "$FILE_ID"}},
+        "cleanup": {"endpoint": "/files/$FILE_ID"},
+    },
+}
+
+
+def test_validate_accepts_documents(arena_env, tmp_path):
+    integration = yaml.safe_load(ECHO_YAML.read_text())["integration"]
+    integration["documents"] = _DOCUMENTS
+    path = _manifest_file(tmp_path, integration=integration)
+    result = run("validate", str(path))
+    assert result.exit_code == 0, result.output
+
+
+def test_validate_rejects_documents_on_a2a(arena_env, tmp_path):
+    path = _manifest_file(tmp_path, integration={"type": "a2a", "documents": _DOCUMENTS})
+    result = run("validate", str(path))
+    assert result.exit_code == 1
+    assert "documents" in result.output
+
+
 # ── ls ──
 
 

@@ -26,6 +26,20 @@ def _log_error(title="", description=None, tag="", hook=""):
 
 MIN_URL_LENGTH = 80  # truncate url after this character
 REQUESTS_TIMEOUT = 500
+# Platform document placeholders ($DOCUMENT_* slots, $FILE_* upload values): unbound -> ""
+# (as the platform sends), never null.
+FILE_KEY = re.compile(r"^FILE_[A-Z0-9_]+$")
+DOCUMENT_KEYS = frozenset(
+    (
+        "DOCUMENT_TEXT",
+        "DOCUMENT_B64",
+        "DOCUMENT_FILENAME",
+        "DOCUMENT_MIME",
+        "DOCUMENT_B_B64",
+        "DOCUMENT_B_FILENAME",
+        "DOCUMENT_B_MIME",
+    )
+)
 
 DEFAULT_AI_RESPONSE_KEYS = [
     "content",
@@ -280,7 +294,9 @@ class Bot(ResponseExtractor):
 
             if item.startswith("$"):
                 key = item[1:]
-                return (base_payload[key] if len(key) and key in base_payload else None), False
+                if len(key) and key in base_payload:
+                    return base_payload[key], False
+                return ("" if key in DOCUMENT_KEYS or FILE_KEY.match(key) else None), False
 
             if item.startswith("\\"):
                 return item[1:], False

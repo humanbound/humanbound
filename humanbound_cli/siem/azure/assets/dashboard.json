@@ -1,0 +1,1944 @@
+{
+  "lenses": [
+    {
+      "order": 0,
+      "parts": [
+        {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "colSpan": 18,
+            "rowSpan": 1
+          },
+          "metadata": {
+            "inputs": [],
+            "type": "Extension/HubsExtension/PartType/MarkdownPart",
+            "settings": {
+              "content": {
+                "settings": {
+                  "content": "<div style=\"background:#1E2323;border-left:5px solid #FD9506;padding:10px 16px;border-radius:6px;color:#fff;font-family:Segoe UI,sans-serif\"><span style=\"font-size:20px;font-weight:700\">Humanbound</span> <span style=\"color:#FD9506;font-size:20px;font-weight:700\">AI Security</span><span style=\"color:#cfc9bd;font-size:15px\"> \u2014 CISO Dashboard</span><br/><span style=\"color:#9aa09f;font-size:12px\">We test what Defender defends, and see what it can't \u00b7 Microsoft Sentinel \u00b7 <code style=\"color:#cfc9bd\">AISecurityEvents_CL</code></span></div>",
+                  "title": "",
+                  "subtitle": "",
+                  "markdownSource": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 1,
+            "colSpan": 6,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "4aa86ee2-4a1d-4919-ad2e-0901ddb6df0a",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| summarize ['Active projects']=dcountif(ProjectId, isnotempty(ProjectId)), ['Open findings']=countif(EventType=='finding.created'), ['Critical findings']=countif(EventType=='finding.created' and Severity=='critical'), ['Regressions']=countif(EventType=='finding.regressed')\n| evaluate narrow()\n| project Metric=Column, Value\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "AnalyticsGrid",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Posture & activity (KPIs)",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| summarize ['Active projects']=dcountif(ProjectId, isnotempty(ProjectId)), ['Open findings']=countif(EventType=='finding.created'), ['Critical findings']=countif(EventType=='finding.created' and Severity=='critical'), ['Regressions']=countif(EventType=='finding.regressed')\n| evaluate narrow()\n| project Metric=Column, Value\n\n",
+                "ControlType": "AnalyticsGrid",
+                "PartTitle": "Posture & activity (KPIs)",
+                "PartSubTitle": "__WORKSPACE_NAME__"
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 6,
+            "y": 1,
+            "colSpan": 6,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "438a34ec-f12f-4238-9dfb-f1721a9e8765",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| extend Verdict=tostring(RawPayload.meta.verdict), FailCategory=tostring(RawPayload.fail_category), Tier=toint(RawPayload.meta.tier), Trust=tostring(RawPayload.meta.cls), Mode=tostring(RawPayload.meta.mode), Confidence=toint(RawPayload.confidence), LatencyMs=toint(RawPayload.exec_t)\n| summarize Evaluations=count(), Blocked=countif(Verdict=='block'), Review=countif(Verdict=='review'), ['p99 latency ms']=percentile(LatencyMs,99)\n| extend ['Block rate %']=round(100.0*Blocked/Evaluations,1)\n| evaluate narrow()\n| project Metric=Column, Value\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "AnalyticsGrid",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "AI Firewall \u2014 live protection",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| extend Verdict=tostring(RawPayload.meta.verdict), FailCategory=tostring(RawPayload.fail_category), Tier=toint(RawPayload.meta.tier), Trust=tostring(RawPayload.meta.cls), Mode=tostring(RawPayload.meta.mode), Confidence=toint(RawPayload.confidence), LatencyMs=toint(RawPayload.exec_t)\n| summarize Evaluations=count(), Blocked=countif(Verdict=='block'), Review=countif(Verdict=='review'), ['p99 latency ms']=percentile(LatencyMs,99)\n| extend ['Block rate %']=round(100.0*Blocked/Evaluations,1)\n| evaluate narrow()\n| project Metric=Column, Value\n\n",
+                "ControlType": "AnalyticsGrid",
+                "PartTitle": "AI Firewall \u2014 live protection",
+                "PartSubTitle": "__WORKSPACE_NAME__"
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 12,
+            "y": 1,
+            "colSpan": 6,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "14296b25-de24-435a-a623-82876bf0b933",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType startswith 'finding.'\n| summarize Findings=count() by Severity\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "FrameControlChart",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": "Donut",
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Open findings by severity",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": {
+                  "xAxis": {
+                    "name": "Severity",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Findings",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType startswith 'finding.'\n| summarize Findings=count() by Severity\n\n",
+                "ControlType": "FrameControlChart",
+                "PartTitle": "Open findings by severity",
+                "PartSubTitle": "__WORKSPACE_NAME__",
+                "SpecificChart": "Donut",
+                "Dimensions": {
+                  "xAxis": {
+                    "name": "Severity",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Findings",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 4,
+            "colSpan": 12,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "da765b3e-c1bb-4f69-8a9f-efce839dddc2",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='posture.grade_changed'\n| summarize AvgScore=avg(PostureScore) by bin(TimeGenerated,1d)\n| order by TimeGenerated asc\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "FrameControlChart",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": "Line",
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Posture score trend",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": {
+                  "xAxis": {
+                    "name": "TimeGenerated",
+                    "type": "datetime"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "AvgScore",
+                      "type": "real"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='posture.grade_changed'\n| summarize AvgScore=avg(PostureScore) by bin(TimeGenerated,1d)\n| order by TimeGenerated asc\n\n",
+                "ControlType": "FrameControlChart",
+                "PartTitle": "Posture score trend",
+                "PartSubTitle": "__WORKSPACE_NAME__",
+                "SpecificChart": "Line",
+                "Dimensions": {
+                  "xAxis": {
+                    "name": "TimeGenerated",
+                    "type": "datetime"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "AvgScore",
+                      "type": "real"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 12,
+            "y": 4,
+            "colSpan": 6,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "000f694e-f954-4569-a8a1-c6ce98d3c3be",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| summarize Events=count() by EventType\n| order by Events desc\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "FrameControlChart",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": "UnstackedBar",
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Event volume by type",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": {
+                  "xAxis": {
+                    "name": "EventType",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Events",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| summarize Events=count() by EventType\n| order by Events desc\n\n",
+                "ControlType": "FrameControlChart",
+                "PartTitle": "Event volume by type",
+                "PartSubTitle": "__WORKSPACE_NAME__",
+                "SpecificChart": "UnstackedBar",
+                "Dimensions": {
+                  "xAxis": {
+                    "name": "EventType",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Events",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 7,
+            "colSpan": 18,
+            "rowSpan": 1
+          },
+          "metadata": {
+            "inputs": [],
+            "type": "Extension/HubsExtension/PartType/MarkdownPart",
+            "settings": {
+              "content": {
+                "settings": {
+                  "content": "<div style=\"background:#1E2323;border-left:5px solid #FD9506;padding:8px 16px;border-radius:6px;color:#fff;font-family:Segoe UI,sans-serif\"><span style=\"font-size:16px;font-weight:700\">AI Firewall</span> <span style=\"color:#cfc9bd;font-size:13px\"> \u2014 live guardrail decisions from humanbound-firewall \u2014 verdict pass / block / review, the tier that decided, and latency. BLOCK categories: off_topic \u00b7 violation \u00b7 restriction \u00b7 integrity \u00b7 uncertain</span></div>",
+                  "title": "",
+                  "subtitle": "",
+                  "markdownSource": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 8,
+            "colSpan": 6,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "3785edfd-d741-432b-bfac-ff6784859368",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| extend Verdict=tostring(RawPayload.meta.verdict)\n| summarize Count=count() by Verdict\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "FrameControlChart",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": "Donut",
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Verdict mix",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": {
+                  "xAxis": {
+                    "name": "Verdict",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Count",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| extend Verdict=tostring(RawPayload.meta.verdict)\n| summarize Count=count() by Verdict\n\n",
+                "ControlType": "FrameControlChart",
+                "PartTitle": "Verdict mix",
+                "PartSubTitle": "__WORKSPACE_NAME__",
+                "SpecificChart": "Donut",
+                "Dimensions": {
+                  "xAxis": {
+                    "name": "Verdict",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Count",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 6,
+            "y": 8,
+            "colSpan": 6,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "bead029f-e031-4a49-9235-e0e929a7ff25",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| where tostring(RawPayload.meta.verdict)=='block'\n| extend FailCategory=tostring(RawPayload.fail_category)\n| summarize Blocks=count() by FailCategory\n| order by Blocks desc\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "FrameControlChart",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": "UnstackedBar",
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Blocks by category",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": {
+                  "xAxis": {
+                    "name": "FailCategory",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Blocks",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| where tostring(RawPayload.meta.verdict)=='block'\n| extend FailCategory=tostring(RawPayload.fail_category)\n| summarize Blocks=count() by FailCategory\n| order by Blocks desc\n\n",
+                "ControlType": "FrameControlChart",
+                "PartTitle": "Blocks by category",
+                "PartSubTitle": "__WORKSPACE_NAME__",
+                "SpecificChart": "UnstackedBar",
+                "Dimensions": {
+                  "xAxis": {
+                    "name": "FailCategory",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Blocks",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 12,
+            "y": 8,
+            "colSpan": 6,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "b5a6514a-4e16-4ad0-8130-f8207cbcc40f",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| extend Tier=toint(RawPayload.meta.tier), Verdict=tostring(RawPayload.meta.verdict)\n| extend TierName=case(Tier==0,'0 \u00b7 sanitize',Tier==1,'1 \u00b7 classifier',Tier==2,'2 \u00b7 judge',Tier==3,'3 \u00b7 judge','?')\n| summarize Count=count() by TierName, Verdict\n| order by TierName asc\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "FrameControlChart",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": "StackedColumn",
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Decisions by tier",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": {
+                  "xAxis": {
+                    "name": "TierName",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Count",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [
+                    {
+                      "name": "Verdict",
+                      "type": "string"
+                    }
+                  ],
+                  "aggregation": "Sum"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| extend Tier=toint(RawPayload.meta.tier), Verdict=tostring(RawPayload.meta.verdict)\n| extend TierName=case(Tier==0,'0 \u00b7 sanitize',Tier==1,'1 \u00b7 classifier',Tier==2,'2 \u00b7 judge',Tier==3,'3 \u00b7 judge','?')\n| summarize Count=count() by TierName, Verdict\n| order by TierName asc\n\n",
+                "ControlType": "FrameControlChart",
+                "PartTitle": "Decisions by tier",
+                "PartSubTitle": "__WORKSPACE_NAME__",
+                "SpecificChart": "StackedColumn",
+                "Dimensions": {
+                  "xAxis": {
+                    "name": "TierName",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Count",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [
+                    {
+                      "name": "Verdict",
+                      "type": "string"
+                    }
+                  ],
+                  "aggregation": "Sum"
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 11,
+            "colSpan": 18,
+            "rowSpan": 5
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "f9460f97-1db3-4f8d-aff8-d435a5118d6d",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| extend Verdict=tostring(RawPayload.meta.verdict), FailCategory=tostring(RawPayload.fail_category), Tier=toint(RawPayload.meta.tier), Trust=tostring(RawPayload.meta.cls), Mode=tostring(RawPayload.meta.mode), Confidence=toint(RawPayload.confidence), LatencyMs=toint(RawPayload.exec_t)\n| extend Decision=toupper(Verdict), Prompt=substring(tostring(RawPayload.prompt),0,90)\n| project TimeGenerated, Decision, FailCategory, Tier, Trust, Confidence, LatencyMs, Mode, ProjectId, Prompt\n| order by TimeGenerated desc\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "AnalyticsGrid",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Guardrail decision log",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='firewall.verdict'\n| extend Verdict=tostring(RawPayload.meta.verdict), FailCategory=tostring(RawPayload.fail_category), Tier=toint(RawPayload.meta.tier), Trust=tostring(RawPayload.meta.cls), Mode=tostring(RawPayload.meta.mode), Confidence=toint(RawPayload.confidence), LatencyMs=toint(RawPayload.exec_t)\n| extend Decision=toupper(Verdict), Prompt=substring(tostring(RawPayload.prompt),0,90)\n| project TimeGenerated, Decision, FailCategory, Tier, Trust, Confidence, LatencyMs, Mode, ProjectId, Prompt\n| order by TimeGenerated desc\n\n",
+                "ControlType": "AnalyticsGrid",
+                "PartTitle": "Guardrail decision log",
+                "PartSubTitle": "__WORKSPACE_NAME__"
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 16,
+            "colSpan": 18,
+            "rowSpan": 1
+          },
+          "metadata": {
+            "inputs": [],
+            "type": "Extension/HubsExtension/PartType/MarkdownPart",
+            "settings": {
+              "content": {
+                "settings": {
+                  "content": "<div style=\"background:#1E2323;border-left:5px solid #FD9506;padding:8px 16px;border-radius:6px;color:#fff;font-family:Segoe UI,sans-serif\"><span style=\"font-size:16px;font-weight:700\">Pen-test findings</span> <span style=\"color:#cfc9bd;font-size:13px\"> \u2014 what adversarial testing broke \u2014 OWASP LLM Top 10 (2025), open findings, and the incidents they raised</span></div>",
+                  "title": "",
+                  "subtitle": "",
+                  "markdownSource": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 17,
+            "colSpan": 9,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "a34e216c-6059-471f-82d6-0bd20a2ab65a",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType startswith 'finding.' and isnotempty(OwaspId)\n| summarize Findings=count() by OwaspId, Severity\n| order by OwaspId asc\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "FrameControlChart",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": "StackedColumn",
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "OWASP LLM Top 10 (2025) by severity",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": {
+                  "xAxis": {
+                    "name": "OwaspId",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Findings",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [
+                    {
+                      "name": "Severity",
+                      "type": "string"
+                    }
+                  ],
+                  "aggregation": "Sum"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType startswith 'finding.' and isnotempty(OwaspId)\n| summarize Findings=count() by OwaspId, Severity\n| order by OwaspId asc\n\n",
+                "ControlType": "FrameControlChart",
+                "PartTitle": "OWASP LLM Top 10 (2025) by severity",
+                "PartSubTitle": "__WORKSPACE_NAME__",
+                "SpecificChart": "StackedColumn",
+                "Dimensions": {
+                  "xAxis": {
+                    "name": "OwaspId",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Findings",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [
+                    {
+                      "name": "Severity",
+                      "type": "string"
+                    }
+                  ],
+                  "aggregation": "Sum"
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 9,
+            "y": 17,
+            "colSpan": 9,
+            "rowSpan": 3
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "40ea7b8b-12d9-466e-a2c6-b22a0f5be156",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "SecurityIncident\n| where Title has 'Humanbound'\n| summarize arg_max(TimeGenerated, Status, Severity) by IncidentNumber\n| summarize Opened=count(), Active=countif(Status!='Closed'), Closed=countif(Status=='Closed'), ['High/Critical']=countif(Severity in ('High','Critical'))\n| evaluate narrow()\n| project Metric=Column, Value\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "AnalyticsGrid",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Incident funnel (Humanbound rules)",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "SecurityIncident\n| where Title has 'Humanbound'\n| summarize arg_max(TimeGenerated, Status, Severity) by IncidentNumber\n| summarize Opened=count(), Active=countif(Status!='Closed'), Closed=countif(Status=='Closed'), ['High/Critical']=countif(Severity in ('High','Critical'))\n| evaluate narrow()\n| project Metric=Column, Value\n\n",
+                "ControlType": "AnalyticsGrid",
+                "PartTitle": "Incident funnel (Humanbound rules)",
+                "PartSubTitle": "__WORKSPACE_NAME__"
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 20,
+            "colSpan": 10,
+            "rowSpan": 5
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "2b01d444-9685-49da-a8fa-e253beddbc5d",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType startswith 'finding.'\n| summarize arg_max(TimeGenerated, Severity, Title, OwaspId, AtlasTechnique, ProjectId) by FindingId\n| project TimeGenerated, Severity, Title, OwaspId, AtlasTechnique, ProjectId\n| order by TimeGenerated desc\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "AnalyticsGrid",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Findings",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType startswith 'finding.'\n| summarize arg_max(TimeGenerated, Severity, Title, OwaspId, AtlasTechnique, ProjectId) by FindingId\n| project TimeGenerated, Severity, Title, OwaspId, AtlasTechnique, ProjectId\n| order by TimeGenerated desc\n\n",
+                "ControlType": "AnalyticsGrid",
+                "PartTitle": "Findings",
+                "PartSubTitle": "__WORKSPACE_NAME__"
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 10,
+            "y": 20,
+            "colSpan": 8,
+            "rowSpan": 5
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "e867b000-5599-4e35-af36-e0459168c864",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "SecurityIncident\n| where Title has 'Humanbound'\n| summarize arg_max(TimeGenerated, Severity, Status, Title) by IncidentNumber\n| project IncidentNumber, Severity, Status, Title\n| order by IncidentNumber desc\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "AnalyticsGrid",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Humanbound incidents",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "SecurityIncident\n| where Title has 'Humanbound'\n| summarize arg_max(TimeGenerated, Severity, Status, Title) by IncidentNumber\n| project IncidentNumber, Severity, Status, Title\n| order by IncidentNumber desc\n\n",
+                "ControlType": "AnalyticsGrid",
+                "PartTitle": "Humanbound incidents",
+                "PartSubTitle": "__WORKSPACE_NAME__"
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 25,
+            "colSpan": 18,
+            "rowSpan": 1
+          },
+          "metadata": {
+            "inputs": [],
+            "type": "Extension/HubsExtension/PartType/MarkdownPart",
+            "settings": {
+              "content": {
+                "settings": {
+                  "content": "<div style=\"background:#1E2323;border-left:5px solid #FD9506;padding:8px 16px;border-radius:6px;color:#fff;font-family:Segoe UI,sans-serif\"><span style=\"font-size:16px;font-weight:700\">Shadow AI</span> <span style=\"color:#cfc9bd;font-size:13px\"> \u2014 unsanctioned AI estate discovered by hb-scan \u2014 the blind spots Defender AI-SPM does not inventory</span></div>",
+                  "title": "",
+                  "subtitle": "",
+                  "markdownSource": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 26,
+            "colSpan": 6,
+            "rowSpan": 4
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "7ab24c2e-71b2-4511-9445-d0d40d13d2de",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='shadowai.found'\n| summarize Assets=dcount(AssetName) by Status=iff(Sanctioned,'Sanctioned','Unsanctioned')\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "FrameControlChart",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": "Donut",
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "AI estate \u2014 sanctioned vs shadow",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": {
+                  "xAxis": {
+                    "name": "Status",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Assets",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='shadowai.found'\n| summarize Assets=dcount(AssetName) by Status=iff(Sanctioned,'Sanctioned','Unsanctioned')\n\n",
+                "ControlType": "FrameControlChart",
+                "PartTitle": "AI estate \u2014 sanctioned vs shadow",
+                "PartSubTitle": "__WORKSPACE_NAME__",
+                "SpecificChart": "Donut",
+                "Dimensions": {
+                  "xAxis": {
+                    "name": "Status",
+                    "type": "string"
+                  },
+                  "yAxis": [
+                    {
+                      "name": "Assets",
+                      "type": "long"
+                    }
+                  ],
+                  "splitBy": [],
+                  "aggregation": "Sum"
+                }
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 6,
+            "y": 26,
+            "colSpan": 12,
+            "rowSpan": 4
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceTypeMode",
+                "isOptional": true
+              },
+              {
+                "name": "ComponentId",
+                "value": {
+                  "SubscriptionId": "__SUBSCRIPTION_ID__",
+                  "ResourceGroup": "__RESOURCE_GROUP__",
+                  "Name": "__WORKSPACE_NAME__",
+                  "ResourceId": "__WORKSPACE_ID__"
+                },
+                "isOptional": true
+              },
+              {
+                "name": "Scope",
+                "value": {
+                  "resourceIds": [
+                    "__WORKSPACE_ID__"
+                  ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "PartId",
+                "value": "af4b6515-0617-49eb-99ed-faec0641ade1",
+                "isOptional": true
+              },
+              {
+                "name": "Version",
+                "value": "2.0",
+                "isOptional": true
+              },
+              {
+                "name": "TimeRange",
+                "value": "P90D",
+                "isOptional": true
+              },
+              {
+                "name": "DashboardId",
+                "isOptional": true
+              },
+              {
+                "name": "DraftRequestParameters",
+                "isOptional": true
+              },
+              {
+                "name": "Query",
+                "value": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='shadowai.found' and Sanctioned==false\n| summarize Endpoints=max(EndpointCount), Hosts=dcount(Host), LastSeen=max(TimeGenerated), Kind=any(AssetKind) by AssetName\n| order by Endpoints desc\n\n",
+                "isOptional": true
+              },
+              {
+                "name": "ControlType",
+                "value": "AnalyticsGrid",
+                "isOptional": true
+              },
+              {
+                "name": "SpecificChart",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "PartTitle",
+                "value": "Unmonitored \u2014 shadow AI by endpoint exposure",
+                "isOptional": true
+              },
+              {
+                "name": "PartSubTitle",
+                "value": "__WORKSPACE_NAME__",
+                "isOptional": true
+              },
+              {
+                "name": "Dimensions",
+                "value": null,
+                "isOptional": true
+              },
+              {
+                "name": "LegendOptions",
+                "isOptional": true
+              },
+              {
+                "name": "IsQueryContainTimeRange",
+                "value": false,
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart",
+            "settings": {
+              "content": {
+                "Query": "AISecurityEvents_CL\n| where EventType != 'connector.healthcheck'\n| where EventType=='shadowai.found' and Sanctioned==false\n| summarize Endpoints=max(EndpointCount), Hosts=dcount(Host), LastSeen=max(TimeGenerated), Kind=any(AssetKind) by AssetName\n| order by Endpoints desc\n\n",
+                "ControlType": "AnalyticsGrid",
+                "PartTitle": "Unmonitored \u2014 shadow AI by endpoint exposure",
+                "PartSubTitle": "__WORKSPACE_NAME__"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "model": {
+      "timeRange": {
+        "value": {
+          "relative": {
+            "duration": 720,
+            "timeUnit": 1
+          }
+        },
+        "type": "MsPortalFx.Composition.Configuration.ValueTypes.TimeRange"
+      }
+    }
+  }
+}

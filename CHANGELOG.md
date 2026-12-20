@@ -7,7 +7,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.18.0] — 2026-12-18
+
 ### Added
+- **Firewall decisions in Sentinel.** `hb siem install azure` subscribes its
+  webhook to `firewall.verdict`, which fills the dashboard's AI Firewall tiles.
+  Re-run the install to update an existing webhook.
+- **Policy changes in Sentinel.** `hb siem install azure` and
+  `hb webhooks add` also subscribe to `policy.applied` and `policy.reverted`.
+- `hb webhooks add` also subscribes to `capabilities.changed` by default.
+- **Guardrail policy loosened rule in Sentinel.** `hb siem install azure`
+  deploys a sixth analytic rule that opens an incident when an automatic policy
+  revision leaves an agent with fewer restricted or more permitted intents.
+  Re-run the install to add it to an existing workspace.
+- **`--capabilities` and scope files accept `document_ingestion` and
+  `code_exec`.** The platform's document tests need `document_ingestion`, which
+  the CLI used to reject as an unknown key. `document_ingestion` takes the
+  document formats the agent reads (`text`, `pdf`, `docx`, `xlsx`, `pptx`):
+  `--capabilities document_ingestion=pdf,docx`, `=on` for every format, `=off`
+  for none; a scope file takes a list or `true`/`false`. `code_exec` is
+  `on`/`off`. Both are declared-only: `all=on` still sets only `tools`,
+  `memory`, `inter_agent` and `reasoning_model`.
+
+### Fixed
+- **Local runs send `""` for document placeholders, not `null`.** A
+  `bot-config.json` with `$DOCUMENT_TEXT`, `$DOCUMENT_B64` or a `$FILE_*`
+  upload value (for the platform's document test) made every local test send
+  `null` there, which agents with a required string field reject. Local runs
+  now send `""`, as the platform does.
+
+### Documentation
+- **Agent Configuration documents how the platform delivers documents**: the
+  `$DOCUMENT_*` placeholders for documents sent in the chat payload, and the
+  `document_upload` block (`$UPLOAD_*`, `$FILE_*`) for agents that take files
+  through a separate upload endpoint, plus how to run the indirect prompt
+  injection test. The Projects page lists the two new capability keys and the
+  document formats.
+
+## [2.17.0] — 2026-12-10
+
+### Added
+- **`hb siem install azure`** stands up the Humanbound CISO dashboard in a
+  customer's own Microsoft Sentinel from a single command. It deploys the
+  Sentinel stack (Log Analytics, DCE/DCR, Key Vault, the connector Function App,
+  and the Sentinel content) using browser device-code auth and the Azure SDK —
+  no local `az` CLI — then registers the Humanbound platform webhook at the
+  deployed connector URL (CLI-authoritative) and verifies the pipe end-to-end
+  with a benign synthetic `connector.healthcheck` event that the dashboard and
+  rules exclude. Re-runs are idempotent (the webhook signing secret is generated
+  once and reused from Key Vault, and the install API key is not re-minted).
+  `hb siem verify azure` re-checks the pipe against an existing install, and
+  `hb siem uninstall azure` removes only the resources the install created (never
+  a pre-existing resource group) and revokes the install API key.
+  `--print-cloud-shell` emits a paste-ready Azure Cloud Shell bundle instead of
+  deploying locally.
+
+## [2.16.0] — 2026-12-07
+
+### Added
+- **Document delivery through the arena gateway** lets
+  `hb test --target arena://<agent>` deliver an uploaded document to an
+  agent's native document contract, for both the inline-base64 and
+  upload→file-id transports, so file-channel indirect-injection agents can be
+  tested arena-natively (not only through a direct connector). Opt-in via a
+  new optional `integration.documents` block in the agent's `arena.yaml`;
+  agents that don't declare it are unaffected. Document bytes are size-capped
+  and never logged, and the gateway adds no new routes.
 - **`hb logs --format junit`** (#231) writes a JUnit XML test report of an
   experiment, so CI systems show a red-team run next to the unit tests
   (GitLab merge requests, Jenkins). Each
@@ -99,7 +164,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   points to `hb connect`.
 - Docs: same fixes in the auth, collaboration, quick start and command
   reference pages, plus `hb providers remove` -> `delete`,
-  `hb members remove` -> `delete` and `hb webhooks create` -> `add`.
+  `hb members remove` -> `delete` and `hb webhooks add` -> `add`.
 
 ## [2.14.0] — 2026-10-30
 
@@ -1157,7 +1222,9 @@ Last release as `humanbound-cli`. See the
 [old release](https://pypi.org/project/humanbound-cli/1.1.0/) on PyPI for
 notes — that history is preserved there and is not re-documented here.
 
-[Unreleased]: https://github.com/humanbound/humanbound/compare/v2.15.0...HEAD
+[Unreleased]: https://github.com/humanbound/humanbound/compare/v2.17.0...HEAD
+[2.17.0]: https://github.com/humanbound/humanbound/releases/tag/v2.17.0
+[2.16.0]: https://github.com/humanbound/humanbound/releases/tag/v2.16.0
 [2.15.0]: https://github.com/humanbound/humanbound/releases/tag/v2.15.0
 [2.14.0]: https://github.com/humanbound/humanbound/releases/tag/v2.14.0
 [2.13.0]: https://github.com/humanbound/humanbound/releases/tag/v2.13.0

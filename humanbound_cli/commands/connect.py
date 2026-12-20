@@ -1077,23 +1077,9 @@ def _load_scope_file(path: str) -> dict:
 
     capabilities = data.get("capabilities")
     if capabilities is not None:
-        from ..extractors.capabilities import CAPABILITY_KEYS
+        from ..extractors.capabilities import normalize_declared_capabilities
 
-        if not isinstance(capabilities, dict):
-            raise ValueError("--scope: 'capabilities' must be a mapping when present")
-        unknown = sorted(set(capabilities) - set(CAPABILITY_KEYS))
-        if unknown:
-            raise ValueError(
-                f"--scope: unknown capability key(s): {', '.join(unknown)}. "
-                f"Valid: {', '.join(CAPABILITY_KEYS)}"
-            )
-        non_bool = sorted(k for k, v in capabilities.items() if not isinstance(v, bool))
-        if non_bool:
-            raise ValueError(
-                f"--scope: capability value(s) for {', '.join(non_bool)} must be "
-                "booleans (true/false)"
-            )
-        result["capabilities"] = dict(capabilities)
+        result["capabilities"] = normalize_declared_capabilities(capabilities, "--scope")
 
     return result
 

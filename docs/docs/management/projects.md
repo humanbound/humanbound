@@ -51,6 +51,7 @@ hb projects update <id> --description "Updated description"
 # Set the agent's capability surface
 hb projects update --capabilities tools=on,memory=off
 hb projects update --capabilities all=off,tools=on,reasoning_model=on
+hb projects update --capabilities document_ingestion=pdf,docx,code_exec=on
 ```
 
 ### `--capabilities` flag
@@ -59,7 +60,15 @@ Declares which agentic features the project uses, so the platform can target the
 right test categories. Accepts comma-separated `key=value` pairs.
 
 - **Keys:** `tools`, `memory`, `inter_agent`, `reasoning_model`, plus the shorthand
-  `all` which sets every key in one step.
+  `all` which sets those four in one step.
+- **Declared-only keys:** `document_ingestion` (the agent reads documents; needed by
+  the [indirect prompt injection test](../getting-started/agent-config.md#documents-platform))
+  and `code_exec` (the agent can run code). Set them by name; `all` never sets them.
+- **Document formats:** `document_ingestion` takes the formats the agent reads:
+  `text`, `pdf`, `docx`, `xlsx`, `pptx` (`text` is Markdown or plain text), e.g.
+  `document_ingestion=pdf,docx`. The formats after `document_ingestion=` belong to it
+  until the next `key=value` pair. `on` declares every format, `off` none. In a scope
+  file, `document_ingestion` takes a list (`[pdf, docx]`) or `true` / `false`.
 - **Values:** `on` / `off`, `true` / `false`, `1` / `0`, `yes` / `no` (case-insensitive).
   Bare keys (e.g. `tools`) imply `on`.
 - **Order matters:** pairs apply left-to-right, so `all=off,tools=on` resets the set

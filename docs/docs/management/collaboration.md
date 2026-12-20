@@ -17,16 +17,7 @@ AI agent security is not a solo activity. The security lead identifies vulnerabi
 
 ## Team Roles
 
-Every organization member has a role that determines what they can see and do:
-
-| Role | What they can do |
-|---|---|
-| **Owner** | Full control — projects, members, billing, all operations |
-| **Admin** | Manage projects, members, run tests, view results (no billing) |
-| **Developer** | Create projects, run tests, view results, manage providers |
-| **Expert** | View projects and results, annotate findings — no write access to projects or tests |
-
-The **Expert** role is designed for external security consultants or auditors who need to review findings and provide feedback without the ability to modify projects or run tests.
+Every organization member has one role: Owner, Admin, Developer or Expert. See [Roles and Permissions](../concepts/roles.md) for what each can do.
 
 ### Managing Members
 
