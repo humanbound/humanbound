@@ -26,8 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 - **Agent Configuration documents `chat_completion.response_path`** and the
-  platform's web content injection test (requirements, how to run it, what an
-  inconclusive case means).
+  web content injection test.
 
 ## [2.18.0] — 2026-12-18
 

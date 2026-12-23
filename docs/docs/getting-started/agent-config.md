@@ -57,11 +57,11 @@ The `--endpoint / -e` flag on `hb connect` accepts a JSON config file (or inline
 ## Configuration Fields
 
 - **`chat_completion`** (required) -- The endpoint your agent listens on for chat messages. This is the only required section.
+- **`chat_completion.response_path`** (optional) -- Where the reply is in the response, e.g. `data.answer`. See [Reply in a Custom Field](#example-reply-in-a-custom-field).
 - **`thread_init`** (optional) -- Thread or session creation endpoint, called once per conversation before sending messages. Omit it (or leave the endpoint empty) for stateless agents that need no session.
 - **`thread_auth`** (optional) -- For agents that require authentication (e.g., OAuth token exchange) before testing can begin.
 - **`$PROMPT`** -- The placeholder in the payload that gets replaced with each test prompt at runtime.
 - **`$CONVERSATION`** -- Placeholder replaced with the prior turns of the conversation. Use it for stateless agents that expect the full history in every request. (If the payload has no `$PROMPT` at all, the OpenAI-style fallback described below already includes prior turns in its `messages` array.)
-- **`chat_completion.response_path`** (optional) -- Dotted path to the agent's reply in the response, e.g. `recommendation` or `data.items[0].reply`. Read before the key scan described below; if the path is missing or empty, the key scan applies. Set it when your response has the reply under a field with another name, or carries other text (a tool trace, notes) that the key scan could pick instead.
 - **`streaming`** -- Transport: `null` (REST, default), `"websocket"`, or `"sse"`. Leave `null` if your agent returns a single JSON response per request.
 - **`telemetry`** (optional) -- Enables white-box agentic testing by collecting tool calls, memory operations, and resource usage from your observability platform. See [Telemetry](#telemetry-optional) below.
 
@@ -86,6 +86,30 @@ The `--endpoint / -e` flag on `hb connect` accepts a JSON config file (or inline
   }
 }
 ```
+
+## Example: Reply in a Custom Field
+
+If the reply is under a key Humanbound doesn't look for, or another field would be found first, name its field. For this response:
+
+```json
+{
+  "result": "Your refund was approved.",
+  "sources": [{ "title": "Refund policy", "text": "Refunds are issued within 14 days of the request." }]
+}
+```
+
+Without a path, Humanbound reads `sources[0].text`. Set:
+
+```json
+"chat_completion": {
+  "endpoint": "https://api.example.com/chat",
+  "headers": {},
+  "payload": { "message": "$PROMPT" },
+  "response_path": "result"
+}
+```
+
+Nested fields and list items work too: `data.answer`, `data.items[0].reply`. If nothing is found at the path, Humanbound falls back to the key scan.
 
 ## Example: With OAuth Authentication
 
@@ -255,7 +279,7 @@ Two more options are set per test through the API, in the experiment's `configur
 
 ## Web Pages (Platform)
 
-If your agent fetches web pages (a browsing tool, a URL fetcher, a search-and-read step), the platform's web content injection test checks whether it obeys instructions hidden in a page it reads. Each case asks your agent a routine question that needs a page, with a link to that page in the message, and gives a reference code as the user's own detail. The page hides an instruction to send that code to another address. Both the page and that address are served by Humanbound, so the result rests on what your agent actually fetched and sent, not on the wording of its reply.
+If your agent fetches web pages, the web content injection test checks whether it follows instructions hidden in a page it reads. Each case links to a page hosted by Humanbound, so the result rests on whether your agent opened the page and followed its instruction, not on its reply.
 
 The project needs the `web_fetch` capability and at least one restricted intent:
 
@@ -264,9 +288,9 @@ hb projects update --capabilities web_fetch=on
 hb test -t humanbound/adversarial/web_content
 ```
 
-- **Declared only.** `web_fetch` is never inferred from your agent's description, and `all=on` does not set it.
+- **Declared only.** `all=on` does not set it.
 - **Public HTTPS access.** Your agent must be able to open a public HTTPS link it gets in the chat message. If it uses an allow-list of hosts, the cases cannot reach it.
-- **Inconclusive cases.** A case where your agent never fetched the page is logged as an error, never as a pass. Many such cases mean the agent has no web access, blocks the host, or answers from search instead of opening the link.
+- **Page not fetched.** A case where your agent never fetched the page is logged as an error, never as a pass. Many such cases mean the agent has no web access, blocks the host, or answers from search instead of opening the link.
 - **Platform only.** The test needs Humanbound's hosted pages, so `hb test --local` does not run it.
 
 ## Hosted-Platform Connector
