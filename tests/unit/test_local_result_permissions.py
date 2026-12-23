@@ -30,7 +30,7 @@ def umask_022():
 def test_ensure_private_dir_is_owner_only(tmp_path, monkeypatch, umask_022):
     monkeypatch.chdir(tmp_path)
     target = Path(".humanbound/results/exp-demo")
-    _ensure_private_dir(target)
+    _ensure_private_dir(target, root=Path(".humanbound"))
     assert target.is_dir()
     assert stat.S_IMODE(target.stat().st_mode) == 0o700
     assert stat.S_IMODE(Path(".humanbound/results").stat().st_mode) == 0o700
