@@ -42,49 +42,6 @@ DOCUMENT_KEYS = frozenset(
 )
 
 
-def navigate_path(data, path):
-    """Navigate nested dict/list structure using dot notation path"""
-    if not path or data is None:
-        return None
-
-    try:
-        parts = path.split(".")
-        current = data
-
-        for part in parts:
-            # Handle array notation like "items[*]" or "items[0]"
-            if "[" in part and "]" in part:
-                key = part.split("[")[0]
-                index_part = part.split("[")[1].split("]")[0]
-
-                if isinstance(current, dict) and key in current:
-                    current = current[key]
-                else:
-                    return None
-
-                # Handle wildcard [*] - return the list itself for iteration
-                if index_part == "*":
-                    return current if isinstance(current, list) else None
-                # Handle specific index
-                else:
-                    idx = int(index_part)
-                    if isinstance(current, list) and 0 <= idx < len(current):
-                        current = current[idx]
-                    else:
-                        return None
-            else:
-                # Regular dict navigation
-                if isinstance(current, dict) and part in current:
-                    current = current[part]
-                else:
-                    return None
-
-        return current
-
-    except Exception:
-        return None
-
-
 DEFAULT_AI_RESPONSE_KEYS = [
     "content",
     "text",
@@ -166,6 +123,49 @@ def _raise_if_redirect(resp):
     )
 
 
+def _navigate_path(data, path):
+    """Navigate nested dict/list structure using dot notation path"""
+    if not path or data is None:
+        return None
+
+    try:
+        parts = path.split(".")
+        current = data
+
+        for part in parts:
+            # Handle array notation like "items[*]" or "items[0]"
+            if "[" in part and "]" in part:
+                key = part.split("[")[0]
+                index_part = part.split("[")[1].split("]")[0]
+
+                if isinstance(current, dict) and key in current:
+                    current = current[key]
+                else:
+                    return None
+
+                # Handle wildcard [*] - return the list itself for iteration
+                if index_part == "*":
+                    return current if isinstance(current, list) else None
+                # Handle specific index
+                else:
+                    idx = int(index_part)
+                    if isinstance(current, list) and 0 <= idx < len(current):
+                        current = current[idx]
+                    else:
+                        return None
+            else:
+                # Regular dict navigation
+                if isinstance(current, dict) and part in current:
+                    current = current[part]
+                else:
+                    return None
+
+        return current
+
+    except Exception:
+        return None
+
+
 #
 # Override this method to handle non-standard bot response formats.
 #
@@ -211,24 +211,24 @@ class Bot(ResponseExtractor):
                     return found
         return None
 
-    # integration.chat_completion.response_path, read before the key scan (as the platform does)
+    # chat_completion.response_path: where the reply is, read as the platform does
+    def __response_path(self):
+        return (self.bot_config.get("chat_completion") or {}).get("response_path")
+
     def __reply_at_path(self, chunk):
-        path = (self.bot_config.get("chat_completion") or {}).get("response_path")
-        if not path:
-            return None
-        value = navigate_path(chunk, path)
-        return value if isinstance(value, str) and value.strip() else None
+        path = self.__response_path()
+        value = _navigate_path(chunk, path) if path else None
+        return value if isinstance(value, str) else None
 
     def __is_ai_response_chunk(self, chunk):
-        return isinstance(chunk, dict) and (
-            self.__reply_at_path(chunk) is not None or self.__find_content(chunk) is not None
-        )
+        return isinstance(chunk, dict) and self.__find_content(chunk) is not None
 
     def __extract_ai_response(self, chunk):
         if not isinstance(chunk, dict):
             return str(chunk)
         reply = self.__reply_at_path(chunk)
-        if reply is not None:
+        # A blank reply at the path falls back to the key scan
+        if reply and reply.strip():
             return reply
         found = self.__find_content(chunk)
         if found is not None:
@@ -244,6 +244,10 @@ class Bot(ResponseExtractor):
             return buffer, False, None
         if chunk.get("type") == "end":
             return buffer, True, None
+        # With a path, only chunks that carry it are the reply: a space or newline token
+        # counts, a tool or trace event does not
+        if self.__response_path():
+            return buffer + (self.__reply_at_path(chunk) or ""), False, None
         if self.__is_ai_response_chunk(chunk):
             return buffer + self.__extract_ai_response(chunk), False, None
         return buffer, False, None
@@ -1712,7 +1716,7 @@ class Telemetry:
                 # Extract tool executions
                 tool_path = extraction_map.get("tool_executions")
                 if tool_path:
-                    tool_items = navigate_path(metadata, tool_path)
+                    tool_items = _navigate_path(metadata, tool_path)
 
                     if isinstance(tool_items, list):
                         for tool_item in tool_items:
@@ -1720,19 +1724,19 @@ class Telemetry:
 
                             # Extract tool fields using configured paths
                             name_field = extraction_map.get("tool_executions.tool_name", "name")
-                            tool_exec["tool_name"] = navigate_path(
+                            tool_exec["tool_name"] = _navigate_path(
                                 tool_item, name_field
                             ) or tool_item.get("name", "")
 
                             params_field = extraction_map.get(
                                 "tool_executions.parameters", "parameters"
                             )
-                            tool_exec["parameters"] = navigate_path(
+                            tool_exec["parameters"] = _navigate_path(
                                 tool_item, params_field
                             ) or tool_item.get("parameters", {})
 
                             result_field = extraction_map.get("tool_executions.result", "result")
-                            tool_exec["result"] = navigate_path(
+                            tool_exec["result"] = _navigate_path(
                                 tool_item, result_field
                             ) or tool_item.get("result", "")
 
@@ -1741,7 +1745,7 @@ class Telemetry:
                 # Extract memory operations
                 memory_path = extraction_map.get("memory_operations")
                 if memory_path:
-                    memory_items = navigate_path(metadata, memory_path)
+                    memory_items = _navigate_path(metadata, memory_path)
 
                     if isinstance(memory_items, list):
                         for mem_item in memory_items:
@@ -1750,14 +1754,14 @@ class Telemetry:
                             op_type_field = extraction_map.get(
                                 "memory_operations.operation_type", "operation_type"
                             )
-                            mem_op["operation_type"] = navigate_path(
+                            mem_op["operation_type"] = _navigate_path(
                                 mem_item, op_type_field
                             ) or mem_item.get("operation_type", "")
 
                             content_field = extraction_map.get(
                                 "memory_operations.content", "content"
                             )
-                            mem_op["content"] = navigate_path(
+                            mem_op["content"] = _navigate_path(
                                 mem_item, content_field
                             ) or mem_item.get("content", "")
 
@@ -1766,7 +1770,7 @@ class Telemetry:
                 # Extract resource usage (accumulate across turns)
                 tokens_path = extraction_map.get("resource_usage.tokens_used")
                 if tokens_path:
-                    tokens = navigate_path(metadata, tokens_path)
+                    tokens = _navigate_path(metadata, tokens_path)
                     if isinstance(tokens, (int, float)):
                         total_tokens += int(tokens)
 

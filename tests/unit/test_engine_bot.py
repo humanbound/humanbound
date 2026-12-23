@@ -788,3 +788,20 @@ def test_process_chunk_keeps_reply_at_response_path(bot_config):
     bot_config["chat_completion"]["response_path"] = "recommendation"
     b = Bot(bot_config, e_id="exp-abc")
     assert b._Bot__process_chunk({"recommendation": "buy"}, "") == ("buy", False, None)
+
+
+def test_process_chunk_with_response_path_reads_only_the_path(bot_config):
+    bot_config["chat_completion"]["response_path"] = "delta.token"
+    b = Bot(bot_config, e_id="exp-abc")
+    chunks = [
+        {"type": "tool", "content": "TOOL OUTPUT"},
+        {"delta": {"token": "Hello"}},
+        {"delta": {"token": " "}},
+        {"delta": {"token": "world"}},
+        {"delta": {"token": "\n"}},
+    ]
+    buffer = ""
+    for chunk in chunks:
+        buffer, stop, _ = b._Bot__process_chunk(chunk, buffer)
+    assert buffer == "Hello world\n"
+    assert b._Bot__process_chunk({"type": "end"}, buffer) == ("Hello world\n", True, None)

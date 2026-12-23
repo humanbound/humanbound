@@ -109,7 +109,7 @@ Without a path, Humanbound reads `sources[0].text`. Set:
 }
 ```
 
-Nested fields and list items work too: `data.answer`, `data.items[0].reply`. If nothing is found at the path, Humanbound falls back to the key scan.
+Nested fields and list items work too: `data.answer`, `data.items[0].reply`. If nothing is found at the path, Humanbound falls back to the key scan. When streaming, chunks without the path are skipped.
 
 ## Example: With OAuth Authentication
 
