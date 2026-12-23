@@ -53,6 +53,7 @@ def test_diff_returns_sorted_tuples_for_each_key():
         ("memory", True, True),
         ("reasoning_model", False, False),
         ("tools", False, True),
+        ("web_fetch", False, False),
     ]
 
 

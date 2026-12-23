@@ -468,6 +468,16 @@ class TestLoadScopeFile:
         )
         assert _load_scope_file(str(p))["capabilities"] == {"document_ingestion": ["pdf", "docx"]}
 
+    def test_capabilities_web_fetch(self, tmp_path):
+        from humanbound_cli.commands.connect import _load_scope_file
+
+        p = tmp_path / "scope.yaml"
+        p.write_text(
+            "business_scope: 'X'\npermitted: [a]\nrestricted: [b]\n"
+            "capabilities:\n  web_fetch: true\n"
+        )
+        assert _load_scope_file(str(p))["capabilities"] == {"web_fetch": True}
+
     def test_capabilities_unknown_document_format_raises(self, tmp_path):
         from humanbound_cli.commands.connect import _load_scope_file
 

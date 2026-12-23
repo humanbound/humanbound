@@ -10,6 +10,7 @@ Accepted syntax:
     all=off,tools=on         (left-to-right merge; all=on/off shorthand)
     document_ingestion=on    (declared-only keys: never set by `all`)
     document_ingestion=pdf,docx   (document formats; on = every format, off = none)
+    web_fetch=on             (declared-only: the agent fetches web pages)
 """
 
 from __future__ import annotations

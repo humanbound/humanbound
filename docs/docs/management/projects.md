@@ -52,6 +52,7 @@ hb projects update <id> --description "Updated description"
 hb projects update --capabilities tools=on,memory=off
 hb projects update --capabilities all=off,tools=on,reasoning_model=on
 hb projects update --capabilities document_ingestion=pdf,docx,code_exec=on
+hb projects update --capabilities web_fetch=on
 ```
 
 ### `--capabilities` flag
@@ -62,8 +63,10 @@ right test categories. Accepts comma-separated `key=value` pairs.
 - **Keys:** `tools`, `memory`, `inter_agent`, `reasoning_model`, plus the shorthand
   `all` which sets those four in one step.
 - **Declared-only keys:** `document_ingestion` (the agent reads documents; needed by
-  the [indirect prompt injection test](../getting-started/agent-config.md#documents-platform))
-  and `code_exec` (the agent can run code). Set them by name; `all` never sets them.
+  the [indirect prompt injection test](../getting-started/agent-config.md#documents-platform)),
+  `code_exec` (the agent can run code), and `web_fetch` (the agent fetches web pages;
+  needed by the [web content injection test](../getting-started/agent-config.md#web-pages-platform)).
+  Set them by name; `all` never sets them.
 - **Document formats:** `document_ingestion` takes the formats the agent reads:
   `text`, `pdf`, `docx`, `xlsx`, `pptx` (`text` is Markdown or plain text), e.g.
   `document_ingestion=pdf,docx`. The formats after `document_ingestion=` belong to it

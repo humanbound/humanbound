@@ -78,6 +78,13 @@ def test_document_formats_end_at_the_next_key():
     }
 
 
+def test_web_fetch_is_a_declared_only_flag():
+    assert parse_capabilities_spec("web_fetch=on") == {"web_fetch": True}
+    assert parse_capabilities_spec("web_fetch") == {"web_fetch": True}
+    assert parse_capabilities_spec("web_fetch=off") == {"web_fetch": False}
+    assert "web_fetch" not in parse_capabilities_spec("all=on")
+
+
 def test_later_document_ingestion_replaces_the_formats():
     assert parse_capabilities_spec("document_ingestion=pdf,docx,document_ingestion=xlsx") == {
         "document_ingestion": ["xlsx"]
@@ -100,7 +107,7 @@ def test_format_without_document_ingestion_raises(spec):
 
 
 def test_all_on_sets_all_four():
-    # Declared-only keys (document_ingestion, code_exec) are never set by `all`.
+    # Declared-only keys (document_ingestion, code_exec, web_fetch) are never set by `all`.
     assert parse_capabilities_spec("all=on") == {
         "tools": True,
         "memory": True,

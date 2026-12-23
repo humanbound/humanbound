@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 CAPABILITY_KEYS = ("tools", "memory", "inter_agent", "reasoning_model")
 # Platform capabilities set only by explicit declaration: never scanned, never set by `all`.
-DECLARED_ONLY_KEYS = ("document_ingestion", "code_exec")
+DECLARED_ONLY_KEYS = ("document_ingestion", "code_exec", "web_fetch")
 # Document formats a target can ingest (`document_ingestion`); `text` = Markdown or plain text.
 DOCUMENT_FORMATS = ("text", "pdf", "docx", "xlsx", "pptx")
 

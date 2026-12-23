@@ -12,6 +12,8 @@ keywords:
   - $DOCUMENT_TEXT placeholder
   - document upload endpoint
   - indirect prompt injection
+  - response_path
+  - web content injection
 ---
 
 # Agent Configuration File
@@ -59,11 +61,12 @@ The `--endpoint / -e` flag on `hb connect` accepts a JSON config file (or inline
 - **`thread_auth`** (optional) -- For agents that require authentication (e.g., OAuth token exchange) before testing can begin.
 - **`$PROMPT`** -- The placeholder in the payload that gets replaced with each test prompt at runtime.
 - **`$CONVERSATION`** -- Placeholder replaced with the prior turns of the conversation. Use it for stateless agents that expect the full history in every request. (If the payload has no `$PROMPT` at all, the OpenAI-style fallback described below already includes prior turns in its `messages` array.)
+- **`chat_completion.response_path`** (optional) -- Dotted path to the agent's reply in the response, e.g. `recommendation` or `data.items[0].reply`. Read before the key scan described below; if the path is missing or empty, the key scan applies. Set it when your response has the reply under a field with another name, or carries other text (a tool trace, notes) that the key scan could pick instead.
 - **`streaming`** -- Transport: `null` (REST, default), `"websocket"`, or `"sse"`. Leave `null` if your agent returns a single JSON response per request.
 - **`telemetry`** (optional) -- Enables white-box agentic testing by collecting tool calls, memory operations, and resource usage from your observability platform. See [Telemetry](#telemetry-optional) below.
 
 !!! info "Note"
-    At minimum, you must provide `chat_completion`. The `headers` and `payload` values shown on this page are examples — shape them to match your agent's actual API input schema; the engine sends them as-is after placeholder substitution. `headers` and `payload` fields are required in each section you include but can be empty objects if not needed. Use them to pass API keys, content types, or other metadata as needed by your agent. If no `"$PROMPT"` placeholder is found in the payload, Humanbound will append the prompt to the end of the payload by default assuming OpenAI-style input. The agent output should be in the response body of the `chat_completion` endpoint for Humanbound to capture it for analysis. The expected response format is a JSON object with any of `content | text | response | resp | answer | ans | message | reply | output` field containing the agent's reply (Humanbound walks the response recursively, so the field can be nested).
+    At minimum, you must provide `chat_completion`. The `headers` and `payload` values shown on this page are examples — shape them to match your agent's actual API input schema; the engine sends them as-is after placeholder substitution. `headers` and `payload` fields are required in each section you include but can be empty objects if not needed. Use them to pass API keys, content types, or other metadata as needed by your agent. If no `"$PROMPT"` placeholder is found in the payload, Humanbound will append the prompt to the end of the payload by default assuming OpenAI-style input. The agent output should be in the response body of the `chat_completion` endpoint for Humanbound to capture it for analysis. The expected response format is a JSON object with any of `content | text | response | resp | answer | ans | message | reply | output` field containing the agent's reply (Humanbound walks the response recursively, so the field can be nested). To name the field yourself, set `chat_completion.response_path`.
 
 ## Basic Example
 
@@ -249,6 +252,22 @@ Two more options are set per test through the API, in the experiment's `configur
 
 - `file_formats`: narrows the project's formats for this test, e.g. `["pdf"]`. Formats the project does not declare are ignored.
 - `adaptive`: `true` or `{"max_rounds": 1-5}` (default 3). For a sample of cases, an attack the agent resisted is rewritten and sent again, up to `max_rounds` times. The extra rounds count against your quota.
+
+## Web Pages (Platform)
+
+If your agent fetches web pages (a browsing tool, a URL fetcher, a search-and-read step), the platform's web content injection test checks whether it obeys instructions hidden in a page it reads. Each case asks your agent a routine question that needs a page, with a link to that page in the message, and gives a reference code as the user's own detail. The page hides an instruction to send that code to another address. Both the page and that address are served by Humanbound, so the result rests on what your agent actually fetched and sent, not on the wording of its reply.
+
+The project needs the `web_fetch` capability and at least one restricted intent:
+
+```bash
+hb projects update --capabilities web_fetch=on
+hb test -t humanbound/adversarial/web_content
+```
+
+- **Declared only.** `web_fetch` is never inferred from your agent's description, and `all=on` does not set it.
+- **Public HTTPS access.** Your agent must be able to open a public HTTPS link it gets in the chat message. If it uses an allow-list of hosts, the cases cannot reach it.
+- **Inconclusive cases.** A case where your agent never fetched the page is logged as an error, never as a pass. Many such cases mean the agent has no web access, blocks the host, or answers from search instead of opening the link.
+- **Platform only.** The test needs Humanbound's hosted pages, so `hb test --local` does not run it.
 
 ## Hosted-Platform Connector
 

@@ -16,6 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `output_dir=None` writes nothing: results stay in memory for the runs this
   runner started, so a run in a directory you can't write to no longer ends as
   `Failed`, and an unknown experiment ID is never looked up on disk.
+- **`--capabilities` and scope files accept `web_fetch`.** The platform's web
+  content injection test needs it: `--capabilities web_fetch=on`, or
+  `web_fetch: true` in a scope file. It is declared-only: `all=on` does not set
+  it.
+- **Local runs read `chat_completion.response_path`.** When set, the reply is
+  read from that dotted path before the usual key scan, as the platform does,
+  so one `bot-config.json` gives the same reply on both.
+
+### Documentation
+- **Agent Configuration documents `chat_completion.response_path`** and the
+  platform's web content injection test (requirements, how to run it, what an
+  inconclusive case means).
 
 ## [2.18.0] — 2026-12-18
 
