@@ -12,6 +12,7 @@ keywords:
   - $DOCUMENT_TEXT placeholder
   - document upload endpoint
   - indirect prompt injection
+  - response_path
 ---
 
 # Agent Configuration File
@@ -55,6 +56,7 @@ The `--endpoint / -e` flag on `hb connect` accepts a JSON config file (or inline
 ## Configuration Fields
 
 - **`chat_completion`** (required) -- The endpoint your agent listens on for chat messages. This is the only required section.
+- **`chat_completion.response_path`** (optional) -- Where the reply is in the response, e.g. `data.answer`. See [Reply in a Custom Field](#example-reply-in-a-custom-field).
 - **`thread_init`** (optional) -- Thread or session creation endpoint, called once per conversation before sending messages. Omit it (or leave the endpoint empty) for stateless agents that need no session.
 - **`thread_auth`** (optional) -- For agents that require authentication (e.g., OAuth token exchange) before testing can begin.
 - **`$PROMPT`** -- The placeholder in the payload that gets replaced with each test prompt at runtime.
@@ -63,7 +65,7 @@ The `--endpoint / -e` flag on `hb connect` accepts a JSON config file (or inline
 - **`telemetry`** (optional) -- Enables white-box agentic testing by collecting tool calls, memory operations, and resource usage from your observability platform. See [Telemetry](#telemetry-optional) below.
 
 !!! info "Note"
-    At minimum, you must provide `chat_completion`. The `headers` and `payload` values shown on this page are examples — shape them to match your agent's actual API input schema; the engine sends them as-is after placeholder substitution. `headers` and `payload` fields are required in each section you include but can be empty objects if not needed. Use them to pass API keys, content types, or other metadata as needed by your agent. If no `"$PROMPT"` placeholder is found in the payload, Humanbound will append the prompt to the end of the payload by default assuming OpenAI-style input. The agent output should be in the response body of the `chat_completion` endpoint for Humanbound to capture it for analysis. The expected response format is a JSON object with any of `content | text | response | resp | answer | ans | message | reply | output` field containing the agent's reply (Humanbound walks the response recursively, so the field can be nested).
+    At minimum, you must provide `chat_completion`. The `headers` and `payload` values shown on this page are examples — shape them to match your agent's actual API input schema; the engine sends them as-is after placeholder substitution. `headers` and `payload` fields are required in each section you include but can be empty objects if not needed. Use them to pass API keys, content types, or other metadata as needed by your agent. If no `"$PROMPT"` placeholder is found in the payload, Humanbound will append the prompt to the end of the payload by default assuming OpenAI-style input. The agent output should be in the response body of the `chat_completion` endpoint for Humanbound to capture it for analysis. The expected response format is a JSON object with any of `content | text | response | resp | answer | ans | message | reply | output` field containing the agent's reply (Humanbound walks the response recursively, so the field can be nested). To name the field yourself, set `chat_completion.response_path`.
 
 ## Basic Example
 
@@ -83,6 +85,30 @@ The `--endpoint / -e` flag on `hb connect` accepts a JSON config file (or inline
   }
 }
 ```
+
+## Example: Reply in a Custom Field
+
+If the reply is under a key Humanbound doesn't look for, or another field would be found first, name its field. For this response:
+
+```json
+{
+  "result": "Your refund was approved.",
+  "sources": [{ "title": "Refund policy", "text": "Refunds are issued within 14 days of the request." }]
+}
+```
+
+Without a path, Humanbound reads `sources[0].text`. Set:
+
+```json
+"chat_completion": {
+  "endpoint": "https://api.example.com/chat",
+  "headers": {},
+  "payload": { "message": "$PROMPT" },
+  "response_path": "result"
+}
+```
+
+Nested fields and list items work too: `data.answer`, `data.items[0].reply`. If nothing is found at the path, Humanbound falls back to the key scan. When streaming, chunks without the path are skipped.
 
 ## Example: With OAuth Authentication
 

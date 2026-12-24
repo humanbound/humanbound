@@ -56,7 +56,7 @@ Create a `bot-config.json` describing how to talk to your agent:
 }
 ```
 
-Only `chat_completion` is required. Add `thread_init`, `thread_auth`, `streaming` or `telemetry` if your agent needs them.
+Only `chat_completion` is required. Add `thread_init`, `thread_auth`, `streaming`, `telemetry` or `chat_completion.response_path` if your agent needs them.
 
 See [Agent Configuration](agent-config.md) for the full specification.
 
