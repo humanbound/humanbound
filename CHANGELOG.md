@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `output_dir=None` writes nothing: results stay in memory for the runs this
   runner started, so a run in a directory you can't write to no longer ends as
   `Failed`, and an unknown experiment ID is never looked up on disk.
+- **Local runs read `chat_completion.response_path`.** When set, the reply is
+  read from that dotted path before the usual key scan, as the platform does,
+  so one `bot-config.json` gives the same reply on both.
+
+### Documentation
+- **Agent Configuration documents `chat_completion.response_path`.**
 
 ## [2.18.0] — 2026-12-18
 

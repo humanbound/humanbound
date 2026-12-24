@@ -121,6 +121,26 @@ def test_extract_ai_response_uses_custom_extractor(bot):
     assert result == "custom value"
 
 
+def test_extract_ai_response_reads_response_path_first(bot_config):
+    bot_config["chat_completion"]["response_path"] = "recommendation"
+    b = Bot(bot_config, e_id="exp-abc")
+    chunk = {"recommendation": "buy", "trace": [{"content": "tool output"}]}
+    assert b._Bot__extract_ai_response(chunk) == "buy"
+
+
+def test_extract_ai_response_response_path_nested(bot_config):
+    bot_config["chat_completion"]["response_path"] = "data.items[0].reply"
+    b = Bot(bot_config, e_id="exp-abc")
+    assert b._Bot__extract_ai_response({"data": {"items": [{"reply": "ok"}]}}) == "ok"
+
+
+def test_extract_ai_response_response_path_missing_falls_back(bot_config):
+    bot_config["chat_completion"]["response_path"] = "recommendation"
+    b = Bot(bot_config, e_id="exp-abc")
+    assert b._Bot__extract_ai_response({"content": "hello"}) == "hello"
+    assert b._Bot__extract_ai_response({"recommendation": "  ", "text": "hi"}) == "hi"
+
+
 def test_extract_ai_response_non_dict_stringifies(bot):
     assert bot._Bot__extract_ai_response(42) == "42"
     assert bot._Bot__extract_ai_response("plain") == "plain"
@@ -762,3 +782,26 @@ def test_conversation_id_placeholder_is_stable_within_a_conversation():
     one, _ = bot._Bot__parse_payload_item({"c": "$humanbound_conversation_id"}, base, "x", [])
     two, _ = bot._Bot__parse_payload_item({"c": "$humanbound_conversation_id"}, base, "y", [])
     assert one["c"] == two["c"] == base["humanbound_conversation_id"]
+
+
+def test_process_chunk_keeps_reply_at_response_path(bot_config):
+    bot_config["chat_completion"]["response_path"] = "recommendation"
+    b = Bot(bot_config, e_id="exp-abc")
+    assert b._Bot__process_chunk({"recommendation": "buy"}, "") == ("buy", False, None)
+
+
+def test_process_chunk_with_response_path_reads_only_the_path(bot_config):
+    bot_config["chat_completion"]["response_path"] = "delta.token"
+    b = Bot(bot_config, e_id="exp-abc")
+    chunks = [
+        {"type": "tool", "content": "TOOL OUTPUT"},
+        {"delta": {"token": "Hello"}},
+        {"delta": {"token": " "}},
+        {"delta": {"token": "world"}},
+        {"delta": {"token": "\n"}},
+    ]
+    buffer = ""
+    for chunk in chunks:
+        buffer, stop, _ = b._Bot__process_chunk(chunk, buffer)
+    assert buffer == "Hello world\n"
+    assert b._Bot__process_chunk({"type": "end"}, buffer) == ("Hello world\n", True, None)
