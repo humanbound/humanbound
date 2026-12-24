@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.19.0] — 2026-12-24
+
 ### Added
 - **`LocalRunner(output_dir=...)` chooses where local results go** (#177).
   The default, `.humanbound/results`, keeps today's layout, and the CLI always
