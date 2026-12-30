@@ -738,6 +738,7 @@ def test_stream_sse_rejects_redirect_and_disables_following(bot):
 
 
 def test_stream_websocket_blocks_handshake_redirect(bot):
+    pytest.importorskip("websockets")
     import websockets.asyncio.client as wsc
     from websockets.exceptions import SecurityError
 
