@@ -1332,7 +1332,7 @@ def test_serve_warns_on_non_loopback(docker_ok, monkeypatch):
     assert result.exit_code == 0
     assert "intentionally vulnerable" in flat(result)
     assert "reachable from your network" in flat(result)
-    assert "gateway.token" in flat(result)  # the token is still required
+    assert "gateway.token" in re.sub(r"\s+", "", result.output)  # the path can wrap mid-word
     assert "the only thing between your network and the agents" in flat(result)
     assert "hb arena token --rotate" in flat(result)
     assert served == [("0.0.0.0", 12000)]
