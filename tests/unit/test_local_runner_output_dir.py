@@ -80,6 +80,7 @@ def test_none_writes_nothing_and_keeps_results_in_memory(cwd):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX file modes are not enforced on Windows")
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root ignores file modes")
 @pytest.mark.parametrize("output_dir, finished", [(None, True), (".humanbound/results", False)])
 def test_none_finishes_in_a_directory_it_cannot_write(cwd, output_dir, finished):
     readonly = cwd / "readonly"
